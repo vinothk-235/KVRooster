@@ -766,7 +766,7 @@ $('cfgForm').value = store.get('form') || FORM_DEFAULT; $('cfgDashMap').value = 
 $('btnFillDash').onclick = () => { const have = $('cfgDashMap').value.split('\n').map(l => l.split('|')[0].trim().toLowerCase()); const add = [...new Set(RAW.map(r => r['Dashboard']))].filter(d => d && !have.includes(String(d).toLowerCase())).sort().map(d => d + ' |  | '); $('cfgDashMap').value = ($('cfgDashMap').value.trim() ? $('cfgDashMap').value.trim() + '\n' : '') + add.join('\n'); }; $('cfgUrl').value = store.get('url'); $('cfgSecret').value = store.get('secret');
 $('fFrom').value = today(); $('fTo').value = today();
 /* ---------- Built-in settings (encrypted with the password) ---------- */
-const PACKED_CFG = '';
+const PACKED_CFG = 'GwLrFgFo2AUvPbJKy+rerB9TxFSWnmIPT8+JYO7sIQLKqO7RHvECkLnxw5UR1DBXrep6BrlVKgWgKZfaO0GYFUh7eWXKgP4cZ3BAvGWuq9krpl7WQVpk10VVpsS9Qdxbpid7twg8MU0FBKtHJc1eh8y72xPwelQgAQJZxFQUKTyIBLJ1QsPOd6aTYZnIZhcrjPijuKBYqdLa1mdkI2snN5EwrMLvEnpJWYoDKlFwvlREQWje3x+ysDxxceiFr1hna86BjC+nd7pZGqmxZrGbh1SG3GmXQaDLSRPz2VMqhD1tvZTZMRmTghffJ9A3h8/N3+nv04s+r+JUSQ2bypp0/+R+Nn/7QTY9zko1lpthJ4UDacv3ZEIfn5t7CVpEgmXpXfsYX3l9x6qCxxU+lVIzxO0SA7HGFuW6fJpae+IKGWv/3qrUp2McaiUb2oPmo8HcqoH0/QHL2TlHIhCCNPFV8EjmYbIUy6HlEwpUW9uLBENzWw0p08F7VJ1jUCYiuIPK8a3NUja15OVON8aDCsqLeLSPqbzxAljBSbfQJK0XGaFjSVgbVtQlzfOx0tujam1s2Uf/bS6R9RMJIV8I70WEwtMUx2iclJl08tXP+2DHCefhxQn0agMWuLlHqgIdMpRk53bQO/G+tVcb5tNMnb0nCuR1K0/OFTzRtizJZ3/rT7g0Ahr9uOSybOby1EiziAP3/kJZ/lRgudvS';
 const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
 const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function cfgKey(pw, salt){
