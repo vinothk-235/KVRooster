@@ -232,6 +232,35 @@
   .powered b{color:var(--accent);font-weight:800}
   .lockcard .powered{margin-top:16px}
   main>.powered{margin-top:18px}
+
+  /* ============ Independent fleet and finance workspace ============ */
+  .fleet-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;margin-bottom:18px}
+  .fleet-card{grid-column:span 6;padding:17px 18px;min-width:0}
+  .fleet-card.wide{grid-column:span 12}
+  .fleet-card h3{margin:0 0 5px;font-size:15px}
+  .fleet-card .fleet-help{font-size:12px;color:var(--muted);margin:0 0 14px}
+  .fleet-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .fleet-form label{min-width:0}
+  .fleet-form input,.fleet-form select{width:100%}
+  .fleet-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:13px}
+  .fleet-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+  .fleet-kpis .card{padding:14px 16px}
+  .fleet-kpis .n{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+  .fleet-kpis .l{font-size:12px;color:var(--muted)}
+  .fleet-section-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 10px}
+  .fleet-section-title h3{margin:0}
+  .fleet-table-wrap{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:13px}
+  .fleet-table-wrap table{min-width:760px}
+  .fleet-table-wrap td{white-space:normal}
+  .fleet-empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+  .fleet-balance{font-weight:800;font-variant-numeric:tabular-nums}
+  .fleet-note{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .fleet-danger{color:var(--bad)}
+  .fleet-success{color:var(--ok)}
+  .fleet-inline-btn{padding:5px 9px;font-size:11px}
+  @media(max-width:850px){.fleet-card{grid-column:span 12}.fleet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:520px){.fleet-form{grid-template-columns:1fr}.fleet-kpis .n{font-size:20px}}
+
   @media (max-width:980px){
     .c-trend,.c-rate,.c-dash,.c-top{grid-column:span 12}.docs-charts{grid-template-columns:1fr}
   }
@@ -267,6 +296,7 @@
     <button id="tabOv" class="primary">Overview</button>
     <button id="tabRd">Rider detail</button>
     <button id="tabDc">Documents</button>
+    <button id="tabFleet">Fleet &amp; Finance</button>
   </nav>
   <span class="hbtns">
     <button id="btnLock" title="Lock now">🔒 Lock</button>
@@ -458,6 +488,82 @@
   <div id="dcMsg"></div>
   <div class="wrap" id="dcWrapR" style="display:none"><table id="dcTblR"><thead><tr><th>Rider ID</th><th>Rider</th><th>Dashboard</th><th>Company</th><th>Vehicle</th><th>Contract ends</th><th>Due documents (not criminal record)</th></tr></thead><tbody></tbody></table></div>
   <div class="wrap" id="dcWrap"><table id="dcTbl"><thead><tr><th>Rider ID</th><th>Rider</th><th>Dashboard</th><th>Company</th><th>Vehicle</th><th>Document</th><th>Expiry date</th><th class="num">Days left</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+</main>
+
+
+<!-- ======================= INDEPENDENT FLEET & FINANCE ======================= -->
+<main id="fleetMain" style="display:none">
+  <div class="pagehead">
+    <div><h2>Fleet &amp; Finance</h2><p class="sub">Manual vehicle records, temporary replacements and driver deductions · KWD</p></div>
+    <span class="spacer"></span>
+    <button id="fleetExcelExport">⬇ Export Excel</button>
+    <button id="fleetExport">⬇ Export backup</button>
+    <button id="fleetImportBtn">⬆ Import backup</button>
+    <input id="fleetImportFile" type="file" accept="application/json,.json" style="display:none">
+  </div>
+  <div class="fleet-kpis">
+    <div class="card"><div class="n" id="fleetDriverCount">0</div><div class="l">Driver profiles</div></div>
+    <div class="card"><div class="n" id="fleetActiveRepl">0</div><div class="l">Active replacement cars</div></div>
+    <div class="card"><div class="n" id="fleetOutstanding">KD 0.000</div><div class="l">Total outstanding</div></div>
+    <div class="card"><div class="n" id="fleetPaid">0</div><div class="l">Settled accounts</div></div>
+  </div>
+  <div class="fleet-grid">
+    <section class="card fleet-card">
+      <h3>👤 Driver profile</h3><p class="fleet-help">Enter contact and vehicle details manually. These fields are not pulled from Rooster.</p>
+      <form id="fleetDriverForm" class="fleet-form">
+        <label>Driver ID<input id="fdId" required placeholder="Driver ID"></label>
+        <label>Driver name<input id="fdName" required placeholder="Full name"></label>
+        <label>Mobile number<input id="fdMobile" inputmode="tel" placeholder="+965 ..."></label>
+        <label>Original / assigned car plate<input id="fdPlate" placeholder="Plate number"></label>
+      </form>
+      <div class="fleet-actions"><button class="primary" type="button" id="fdSave">Save driver</button><button type="button" id="fdClear">Clear</button></div>
+      <div class="fleet-note">Saving an existing Driver ID updates that driver's profile without deleting their vehicle or deduction history.</div>
+    </section>
+    <section class="card fleet-card">
+      <h3>🚗 Temporary replacement car</h3><p class="fleet-help">Record the temporary car issued while the original vehicle is unavailable.</p>
+      <form id="fleetVehicleForm" class="fleet-form">
+        <label>Driver<select id="fvDriver" required><option value="">Select driver</option></select></label>
+        <label>Original car plate<input id="fvOriginal" required placeholder="Original plate"></label>
+        <label>Replacement car plate<input id="fvReplacement" required placeholder="Temporary plate"></label>
+        <label>Date replacement issued<input id="fvStart" type="date" required></label>
+        <label>Reason<select id="fvReason"><option>Accident</option><option>Repair</option><option>Maintenance</option><option>Other</option></select></label>
+        <label>Other details<input id="fvNotes" placeholder="Optional notes"></label>
+      </form>
+      <div class="fleet-actions"><button class="primary" type="button" id="fvSave">Record replacement</button><button type="button" id="fvClear">Clear</button></div>
+      <div class="fleet-note">When the original car is returned, use the Return action in the history table to record the return date.</div>
+    </section>
+    <section class="card fleet-card">
+      <h3>💰 Outstanding dues / fines / damages</h3><p class="fleet-help">Create a separate balance for each type of pending amount.</p>
+      <form id="fleetAccountForm" class="fleet-form">
+        <label>Driver<select id="faDriver" required><option value="">Select driver</option></select></label>
+        <label>Type<select id="faType"><option>Pending dues</option><option>Fine</option><option>Vehicle damage</option><option>Repair cost</option><option>Other</option></select></label>
+        <label>Original amount (KWD)<input id="faOpening" type="number" min="0.001" step="0.001" required placeholder="0.000"></label>
+        <label>Date recorded<input id="faDate" type="date" required></label>
+        <label style="grid-column:1/-1">Description<input id="faDesc" placeholder="Reason / reference (optional)"></label>
+      </form>
+      <div class="fleet-actions"><button class="primary" type="button" id="faSave">Save outstanding amount</button><button type="button" id="faClear">Clear</button></div>
+    </section>
+    <section class="card fleet-card">
+      <h3>🧾 Monthly deduction</h3><p class="fleet-help">Record the amount deducted in a particular month. The remaining balance recalculates automatically.</p>
+      <form id="fleetDeductionForm" class="fleet-form">
+        <label>Outstanding account<select id="fmAccount" required><option value="">Select driver / account</option></select></label>
+        <label>Deduction month<input id="fmMonth" type="month" required></label>
+        <label>Amount deducted (KWD)<input id="fmAmount" type="number" min="0.001" step="0.001" required placeholder="0.000"></label>
+        <label>Notes<input id="fmNotes" placeholder="Optional notes"></label>
+      </form>
+      <div class="fleet-actions"><button class="primary" type="button" id="fmSave">Add monthly deduction</button><button type="button" id="fmClear">Clear</button></div>
+      <div class="fleet-note">The app prevents deductions greater than the account's remaining balance. Each deduction is saved in the monthly history.</div>
+    </section>
+  </div>
+  <div class="fleet-section-title"><h3>Driver profiles</h3><span class="spacer"></span><input id="fleetSearch" placeholder="Search ID, name, mobile or plate" style="max-width:280px"></div>
+  <div class="fleet-table-wrap"><table id="fleetDriversTable"><thead><tr><th>Driver ID</th><th>Name</th><th>Mobile</th><th>Car plate</th><th>Action</th></tr></thead><tbody></tbody></table></div>
+  <div class="fleet-section-title"><h3>Vehicle replacement history</h3><span class="pill" id="fleetReplacementCount">0 records</span></div>
+  <div class="fleet-table-wrap"><table id="fleetVehiclesTable"><thead><tr><th>Driver</th><th>Original car</th><th>Replacement car</th><th>Issued</th><th>Reason</th><th>Returned</th><th>Status / action</th></tr></thead><tbody></tbody></table></div>
+  <div class="fleet-section-title"><h3>Outstanding accounts</h3></div>
+  <div class="fleet-table-wrap"><table id="fleetAccountsTable"><thead><tr><th>Driver</th><th>Type</th><th>Original amount</th><th>Total deducted</th><th>Remaining balance</th><th>Date</th><th>Description</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  <div class="fleet-section-title"><h3>Monthly deduction history</h3></div>
+  <div class="fleet-table-wrap"><table id="fleetDeductionsTable"><thead><tr><th>Month</th><th>Driver</th><th>Account type</th><th>Deducted</th><th>Notes</th><th>Action</th></tr></thead><tbody></tbody></table></div>
+  <p class="fleet-note">Storage: records are saved in this browser on this device, separately from Rooster. Export a backup regularly. Browser data is not automatically shared or synced to other devices, and the existing “Make shared copy” does not include these records.</p>
 </main>
 
 <script>
@@ -720,6 +826,8 @@ $('fIdle').onchange = loadIdle;
 const FORM_DEFAULT = 'https://docs.google.com/forms/d/e/1FAIpQLSdJ6SQ9-hVHWrShymCzCbCbxTTrulBmvUsO0v4VTu_XqPV-CA/viewform';
 const FORM_IDS_DEFAULT = 'emailAddress,entry.1089342924,entry.1199224082';   // email, company code, rider ID
 const FORM_REQUEST_ID = 'entry.1419788362', FORM_REQUEST = 'Remove Break / \u0625\u0632\u0627\u0644\u0629 \u0641\u0627\u0635\u0644';
+const FORM_MANAGER_ID = 'entry.1425813927', FORM_MANAGER = 'Ahmed Nasser';
+const FORM_REMOVE_REASON_ID = 'entry.2038968485';
 let BRK_ROWS = [];
 function riderIdOf(x){
   if(x && x.id) return x.id;
@@ -738,15 +846,28 @@ function formBase(){
   let b = (store.get('form') || FORM_DEFAULT).split('?')[0].replace(/\/formResponse$/, '/viewform');
   return b;
 }
+function breakRemovalReason(reason){
+  const raw = String(reason || '').replace(/^.*::/, '').trim();
+  const normalized = raw.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+  if(normalized.toLowerCase() === 'dispatch delivery not seen') return 'Network Issue';
+  if(normalized.toLowerCase() === 'courier logout from all devices') return 'Auto Logout';
+  return normalized;
+}
 function openBreakForm(x){
   const base = formBase();
-  if(!x){ window.open(base, '_blank', 'noopener'); return; }
-  const d = dashInfo(x.dashboard), rid = riderIdOf(x);
-  const vals = [d.email, d.code || x.dashboard, rid];
+  const d = x ? dashInfo(x.dashboard) : { email:'', code:'' };
+  const rid = x ? riderIdOf(x) : '';
+  const vals = [d.email, d.code || (x ? x.dashboard : ''), rid];
   const ids = FORM_IDS_DEFAULT.split(',').map(t => t.trim());
-  const q = ['usp=pp_url'].concat(ids.slice(0, 3).map((id, i) => /^(entry\.\d+|emailAddress)$/.test(id) && vals[i] !== '' ? encodeURIComponent(id) + '=' + encodeURIComponent(vals[i]) : '').filter(Boolean)).concat([FORM_REQUEST_ID + '=' + encodeURIComponent(FORM_REQUEST)]);
+  const q = ['usp=pp_url']
+    .concat(ids.slice(0, 3).map((id, i) => /^(entry\.\d+|emailAddress)$/.test(id) && vals[i] !== '' ? encodeURIComponent(id) + '=' + encodeURIComponent(vals[i]) : '').filter(Boolean))
+    .concat([FORM_REQUEST_ID + '=' + encodeURIComponent(FORM_REQUEST), FORM_MANAGER_ID + '=' + encodeURIComponent(FORM_MANAGER)]);
+  if(x && x.reason){
+    const reason = breakRemovalReason(x.reason);
+    if(reason) q.push(FORM_REMOVE_REASON_ID + '=' + encodeURIComponent(reason));
+  }
   window.open(base + '?' + q.join('&'), '_blank', 'noopener');
-  $('brkCount').textContent = 'Form opened with ' + (d.email || 'no email set for this dashboard') + ' | ' + vals[1] + ' | ' + rid;
+  $('brkCount').textContent = 'Form opened with ' + (d.email || 'no email set for this dashboard') + ' | ' + vals[1] + ' | ' + rid + ' | Manager: ' + FORM_MANAGER + (x && x.reason ? ' | Reason: ' + breakRemovalReason(x.reason) : '');
 }
 async function loadBreaksNow(){
   const url = store.get('url'), secret = store.get('secret');
@@ -810,6 +931,8 @@ function showTab(t){
   $('mainOverview').style.display = t === 'ov' ? '' : 'none';
   $('riderMain').style.display = t === 'rd' ? '' : 'none';
   $('docsMain').style.display = t === 'dc' ? '' : 'none';
+  $('fleetMain').style.display = t === 'fleet' ? '' : 'none';
+  $('tabFleet').className = t === 'fleet' ? 'primary' : '';
   $('tabDc').className = t === 'dc' ? 'primary' : '';
   if(t === 'dc') loadDocs();
   $('tabOv').className = t === 'ov' ? 'primary' : '';
@@ -958,6 +1081,7 @@ async function showRider(){
 $('tabOv').onclick = () => showTab('ov');
 $('tabRd').onclick = () => showTab('rd');
 $('tabDc').onclick = () => showTab('dc');
+$('tabFleet').onclick = () => { showTab('fleet'); renderFleet(); };
 $('rdLoad').onclick = showRider;
 $('btnSettings').addEventListener('click', () => showTab('ov'));
 
@@ -1345,6 +1469,66 @@ $('monTabs').addEventListener('click', e => {
   const mo = new MutationObserver(ms => ms.forEach(m => { const el = m.target.nodeType === 3 ? m.target.parentNode : m.target; if(el.classList && el.classList.contains('n')) tween(el); }));
   document.querySelectorAll('.cards .n').forEach(el => mo.observe(el, { childList:true, characterData:true, subtree:true }));
 })();
+
+
+/* ---------- Independent Fleet & Finance module (local browser storage only) ---------- */
+const FLEET_KEYS = { drivers:'kvFleetDrivers_v1', vehicles:'kvFleetVehicles_v1', accounts:'kvFleetAccounts_v1', deductions:'kvFleetDeductions_v1' };
+const fleetRead = key => { try { const v = JSON.parse(localStorage.getItem(FLEET_KEYS[key]) || '[]'); return Array.isArray(v) ? v : []; } catch(e) { return []; } };
+const fleetWrite = (key, rows) => { try { localStorage.setItem(FLEET_KEYS[key], JSON.stringify(rows)); return true; } catch(e) { alert('Could not save. Browser storage may be full or disabled. Export a backup and clear unused browser data.'); return false; } };
+const fleetMoney = n => 'KD ' + (Number(n || 0)).toFixed(3);
+const fleetId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const fleetToday = () => new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Kuwait'});
+const fleetDriverName = id => { const d=fleetRead('drivers').find(x=>String(x.id)===String(id)); return d ? d.name : ('ID '+id); };
+const fleetAccountTotals = a => { const ds=fleetRead('deductions').filter(d=>d.accountId===a.id); const deducted=ds.reduce((n,d)=>n+Number(d.amount||0),0); return {deducted, remaining:Math.max(0,Number(a.opening||0)-deducted)}; };
+function fleetEsc(v){ return esc(String(v==null?'':v)); }
+function fleetRefreshSelects(){
+  const drivers=fleetRead('drivers').sort((a,b)=>a.name.localeCompare(b.name));
+  const opts='<option value="">Select driver</option>'+drivers.map(d=>`<option value="${fleetEsc(d.id)}">${fleetEsc(d.name)} (${fleetEsc(d.id)})</option>`).join('');
+  ['fvDriver','faDriver'].forEach(id=>$(id).innerHTML=opts);
+  const accounts=fleetRead('accounts');
+  $('fmAccount').innerHTML='<option value="">Select driver / account</option>'+accounts.map(a=>{const t=fleetAccountTotals(a);return `<option value="${fleetEsc(a.id)}">${fleetEsc(fleetDriverName(a.driverId))} · ${fleetEsc(a.type)} · ${fleetMoney(t.remaining)} left</option>`;}).join('');
+}
+function renderFleet(){
+  const drivers=fleetRead('drivers'), vehicles=fleetRead('vehicles'), accounts=fleetRead('accounts'), deductions=fleetRead('deductions');
+  const q=($('fleetSearch').value||'').trim().toLowerCase();
+  $('fleetDriverCount').textContent=drivers.length;
+  $('fleetActiveRepl').textContent=vehicles.filter(v=>!v.returned).length;
+  $('fleetOutstanding').textContent=fleetMoney(accounts.reduce((n,a)=>n+fleetAccountTotals(a).remaining,0));
+  $('fleetPaid').textContent=accounts.filter(a=>fleetAccountTotals(a).remaining<0.0005).length;
+  const matches=d=>!q||[d.id,d.name,d.mobile,d.plate].some(x=>String(x||'').toLowerCase().includes(q));
+  $('fleetDriversTable').tBodies[0].innerHTML=drivers.filter(matches).map(d=>`<tr><td>${fleetEsc(d.id)}</td><td>${fleetEsc(d.name)}</td><td>${fleetEsc(d.mobile)}</td><td>${fleetEsc(d.plate)}</td><td><button class="fleet-inline-btn" data-fleet-edit-driver="${fleetEsc(d.id)}">Edit</button> <button class="fleet-inline-btn" data-fleet-delete-driver="${fleetEsc(d.id)}">Delete</button></td></tr>`).join('')||'<tr><td colspan="5" class="fleet-empty">No driver profiles added yet.</td></tr>';
+  $('fleetReplacementCount').textContent=vehicles.length+' records';
+  $('fleetVehiclesTable').tBodies[0].innerHTML=vehicles.slice().sort((a,b)=>String(b.start).localeCompare(String(a.start))).map(v=>`<tr><td>${fleetEsc(fleetDriverName(v.driverId))} (${fleetEsc(v.driverId)})</td><td>${fleetEsc(v.original)}</td><td><b>${fleetEsc(v.replacement)}</b></td><td>${fleetEsc(v.start)}</td><td>${fleetEsc(v.reason)}${v.notes?' · '+fleetEsc(v.notes):''}</td><td>${fleetEsc(v.returned||'—')}</td><td>${v.returned?'<span class="pill r-good">Returned</span>':`<span class="pill ending">Active</span> <button class="fleet-inline-btn" data-fleet-return="${fleetEsc(v.id)}">Record return</button>`} <button class="fleet-inline-btn" data-fleet-delete-vehicle="${fleetEsc(v.id)}">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" class="fleet-empty">No replacement vehicles recorded yet.</td></tr>';
+  $('fleetAccountsTable').tBodies[0].innerHTML=accounts.map(a=>{const t=fleetAccountTotals(a);return `<tr><td>${fleetEsc(fleetDriverName(a.driverId))} (${fleetEsc(a.driverId)})</td><td>${fleetEsc(a.type)}</td><td>${fleetMoney(a.opening)}</td><td>${fleetMoney(t.deducted)}</td><td class="fleet-balance">${fleetMoney(t.remaining)}</td><td>${fleetEsc(a.date)}</td><td>${fleetEsc(a.desc)}</td><td>${t.remaining<0.0005?'<span class="pill r-good">Paid</span>':'<span class="pill ending">Pending</span>'} <button class="fleet-inline-btn" data-fleet-delete-account="${fleetEsc(a.id)}">Delete</button></td></tr>`;}).join('')||'<tr><td colspan="8" class="fleet-empty">No outstanding accounts recorded yet.</td></tr>';
+  $('fleetDeductionsTable').tBodies[0].innerHTML=deductions.slice().sort((a,b)=>String(b.month).localeCompare(String(a.month))).map(d=>{const a=accounts.find(x=>x.id===d.accountId);return `<tr><td>${fleetEsc(d.month)}</td><td>${fleetEsc(a?fleetDriverName(a.driverId):'Account deleted')}</td><td>${fleetEsc(a?a.type:'—')}</td><td class="fleet-balance">${fleetMoney(d.amount)}</td><td>${fleetEsc(d.notes)}</td><td><button class="fleet-inline-btn" data-fleet-delete-deduction="${fleetEsc(d.id)}">Delete</button></td></tr>`;}).join('')||'<tr><td colspan="6" class="fleet-empty">No monthly deductions recorded yet.</td></tr>';
+  fleetRefreshSelects();
+}
+function fleetClear(ids){ids.forEach(id=>{const e=$(id);if(e)e.value='';});}
+$('fdSave').onclick=()=>{const id=$('fdId').value.trim(),name=$('fdName').value.trim();if(!id||!name){alert('Enter Driver ID and driver name.');return;}const rows=fleetRead('drivers'),i=rows.findIndex(x=>String(x.id)===id),d={id,name,mobile:$('fdMobile').value.trim(),plate:$('fdPlate').value.trim()};if(i>=0)rows[i]=d;else rows.push(d);if(fleetWrite('drivers',rows)){fleetClear(['fdId','fdName','fdMobile','fdPlate']);renderFleet();}};
+$('fdClear').onclick=()=>fleetClear(['fdId','fdName','fdMobile','fdPlate']);
+$('fvDriver').onchange=()=>{const d=fleetRead('drivers').find(x=>x.id===$('fvDriver').value);if(d)$('fvOriginal').value=d.plate||'';};
+$('fvSave').onclick=()=>{const driverId=$('fvDriver').value,original=$('fvOriginal').value.trim(),replacement=$('fvReplacement').value.trim(),start=$('fvStart').value;if(!driverId||!original||!replacement||!start){alert('Complete driver, both plate numbers and issue date.');return;}if(original.toLowerCase()===replacement.toLowerCase()){alert('Original and replacement plate numbers must be different.');return;}const active=fleetRead('vehicles').find(v=>v.driverId===driverId&&!v.returned);if(active){alert('This driver already has an active replacement car. Record its return before adding another.');return;}const plateBusy=fleetRead('vehicles').find(v=>!v.returned&&String(v.replacement).toLowerCase()===replacement.toLowerCase());if(plateBusy){alert('This replacement plate is already assigned to another active driver.');return;}const rows=fleetRead('vehicles');rows.push({id:fleetId(),driverId,original,replacement,start,reason:$('fvReason').value,notes:$('fvNotes').value.trim(),returned:''});if(fleetWrite('vehicles',rows)){fleetClear(['fvDriver','fvOriginal','fvReplacement','fvStart','fvNotes']);renderFleet();}};
+$('fvClear').onclick=()=>fleetClear(['fvDriver','fvOriginal','fvReplacement','fvStart','fvNotes']);
+$('faSave').onclick=()=>{const driverId=$('faDriver').value,opening=Number($('faOpening').value),date=$('faDate').value;if(!driverId||!Number.isFinite(opening)||opening<=0||!date){alert('Select a driver and enter a valid amount and date.');return;}const rows=fleetRead('accounts');rows.push({id:fleetId(),driverId,type:$('faType').value,opening:Math.round(opening*1000)/1000,date,desc:$('faDesc').value.trim()});if(fleetWrite('accounts',rows)){fleetClear(['faDriver','faOpening','faDate','faDesc']);renderFleet();}};
+$('faClear').onclick=()=>fleetClear(['faDriver','faOpening','faDate','faDesc']);
+$('fmSave').onclick=()=>{const accountId=$('fmAccount').value,month=$('fmMonth').value,amount=Number($('fmAmount').value),a=fleetRead('accounts').find(x=>x.id===accountId);if(!a||!month||!Number.isFinite(amount)||amount<=0){alert('Select an account, month and valid deduction amount.');return;}const t=fleetAccountTotals(a);if(amount>t.remaining+0.000001){alert('Deduction exceeds the remaining balance of '+fleetMoney(t.remaining)+'.');return;}const rows=fleetRead('deductions');if(rows.some(d=>d.accountId===accountId&&d.month===month)){if(!confirm('A deduction is already recorded for this account and month. Add another deduction entry anyway?'))return;}rows.push({id:fleetId(),accountId,month,amount:Math.round(amount*1000)/1000,notes:$('fmNotes').value.trim()});if(fleetWrite('deductions',rows)){fleetClear(['fmAccount','fmMonth','fmAmount','fmNotes']);renderFleet();}};
+$('fmClear').onclick=()=>fleetClear(['fmAccount','fmMonth','fmAmount','fmNotes']);
+$('fleetSearch').oninput=renderFleet;
+$('fleetMain').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.fleetEditDriver){const d=fleetRead('drivers').find(x=>x.id===b.dataset.fleetEditDriver);if(d){$('fdId').value=d.id;$('fdName').value=d.name;$('fdMobile').value=d.mobile;$('fdPlate').value=d.plate;window.scrollTo({top:0,behavior:'smooth'});}}
+ if(b.dataset.fleetDeleteDriver){const id=b.dataset.fleetDeleteDriver;if(fleetRead('vehicles').some(v=>v.driverId===id&&!v.returned)){alert('Return the active replacement car before deleting this driver.');return;}if(!confirm('Delete this driver profile? Existing history will remain linked to the Driver ID.'))return;fleetWrite('drivers',fleetRead('drivers').filter(d=>d.id!==id));renderFleet();}
+ if(b.dataset.fleetReturn){const id=b.dataset.fleetReturn,rows=fleetRead('vehicles'),v=rows.find(x=>x.id===id);if(v){const date=prompt('Original car returned date (YYYY-MM-DD):',fleetToday());if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('Enter date as YYYY-MM-DD.');return;}if(date<v.start){alert('Return date cannot be earlier than the replacement issue date.');return;}v.returned=date;fleetWrite('vehicles',rows);renderFleet();}}
+ if(b.dataset.fleetDeleteVehicle){if(!confirm('Delete this vehicle replacement record?'))return;fleetWrite('vehicles',fleetRead('vehicles').filter(v=>v.id!==b.dataset.fleetDeleteVehicle));renderFleet();}
+ if(b.dataset.fleetDeleteAccount){const id=b.dataset.fleetDeleteAccount;if(!confirm('Delete this outstanding account and all its deduction entries?'))return;fleetWrite('accounts',fleetRead('accounts').filter(a=>a.id!==id));fleetWrite('deductions',fleetRead('deductions').filter(d=>d.accountId!==id));renderFleet();}
+ if(b.dataset.fleetDeleteDeduction){if(!confirm('Delete this deduction? The remaining balance will increase again.'))return;fleetWrite('deductions',fleetRead('deductions').filter(d=>d.id!==b.dataset.fleetDeleteDeduction));renderFleet();}
+});
+$('fleetExcelExport').onclick=()=>{if(typeof XLSX==='undefined'){alert('Excel export library is not available. Use Export backup instead.');return;}const wb=XLSX.utils.book_new(),drivers=fleetRead('drivers'),vehicles=fleetRead('vehicles'),accounts=fleetRead('accounts'),deductions=fleetRead('deductions');const accRows=accounts.map(a=>{const t=fleetAccountTotals(a);return {'Driver ID':a.driverId,'Driver':fleetDriverName(a.driverId),'Type':a.type,'Original amount (KWD)':a.opening,'Deducted (KWD)':t.deducted,'Remaining (KWD)':t.remaining,'Date':a.date,'Description':a.desc};});const vehRows=vehicles.map(v=>({'Driver ID':v.driverId,'Driver':fleetDriverName(v.driverId),'Original car':v.original,'Replacement car':v.replacement,'Issued':v.start,'Reason':v.reason,'Returned':v.returned||'','Notes':v.notes||''}));const dedRows=deductions.map(d=>{const a=accounts.find(x=>x.id===d.accountId);return {'Month':d.month,'Driver':a?fleetDriverName(a.driverId):'','Account type':a?a.type:'','Deducted (KWD)':d.amount,'Notes':d.notes||''};});XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(drivers.map(d=>({'Driver ID':d.id,'Name':d.name,'Mobile':d.mobile,'Car plate':d.plate}))), 'Drivers');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(vehRows),'Vehicle history');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(accRows),'Outstanding');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(dedRows),'Deductions');XLSX.writeFile(wb,'fleet-finance-'+fleetToday()+'.xlsx');};
+$('fleetExport').onclick=()=>{const data={format:'KV Fleet & Finance Backup',version:1,exportedAt:new Date().toISOString(),drivers:fleetRead('drivers'),vehicles:fleetRead('vehicles'),accounts:fleetRead('accounts'),deductions:fleetRead('deductions')};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fleet-finance-backup-'+fleetToday()+'.json';a.click();URL.revokeObjectURL(url);};
+$('fleetImportBtn').onclick=()=>$('fleetImportFile').click();
+$('fleetImportFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.drivers)||!Array.isArray(d.vehicles)||!Array.isArray(d.accounts)||!Array.isArray(d.deductions))throw new Error('Invalid backup format');if(!confirm('Import backup and replace the current Fleet & Finance records in this browser? Export your current records first if needed.'))return;for(const k of ['drivers','vehicles','accounts','deductions'])if(!fleetWrite(k,d[k]))throw new Error('Could not save '+k);renderFleet();alert('Fleet & Finance backup imported.');}catch(err){alert('Import failed: '+err.message);}finally{$('fleetImportFile').value='';}};
+$('faDate').value=fleetToday();$('fvStart').value=fleetToday();
+$('fmMonth').value=fleetToday().slice(0,7);
 
 showLock();
 </script>
