@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooster Live Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%B5%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* ============ Design tokens ============ */
+  :root{
+    --bg:#f2f3f9; --card:rgba(255,255,255,.74); --card-solid:#ffffff; --field:rgba(255,255,255,.85);
+    --text:#1b2236; --muted:#6b7490; --line:rgba(30,41,90,.09); --line-strong:rgba(30,41,90,.16);
+    --accent:#ff5a00; --accent2:#ff8a3d; --ok:#12a150; --bad:#e5383b; --warn:#e89a00; --info:#4f6bed;
+    --th:rgba(244,245,251,.92); --hover:rgba(255,90,0,.06); --zebra:rgba(80,95,150,.04);
+    --shadow:0 1px 2px rgba(20,30,70,.05),0 14px 34px -14px rgba(20,30,70,.22);
+    --shadow-lg:0 2px 4px rgba(20,30,70,.06),0 22px 44px -16px rgba(20,30,70,.32);
+    --hi:inset 0 1px 0 rgba(255,255,255,.95); --r:18px; --r-sm:11px;
+    --orb1:rgba(255,106,31,.30); --orb2:rgba(99,102,241,.22); --orb3:rgba(14,165,233,.18);
+  }
+  [data-theme="dark"]{
+    --bg:#090e1b; --card:rgba(24,32,56,.62); --card-solid:#141c33; --field:rgba(255,255,255,.055);
+    --text:#e8ecf7; --muted:#97a3c0; --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+    --th:rgba(18,26,48,.94); --hover:rgba(255,138,61,.10); --zebra:rgba(255,255,255,.025);
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 16px 38px -16px rgba(0,0,0,.75);
+    --shadow-lg:0 2px 4px rgba(0,0,0,.5),0 26px 50px -18px rgba(0,0,0,.85);
+    --hi:inset 0 1px 0 rgba(255,255,255,.07);
+    --orb1:rgba(255,106,31,.20); --orb2:rgba(99,102,241,.26); --orb3:rgba(14,165,233,.16);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;
+    background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;transition:background .4s,color .3s}
+
+  /* ============ Ambient background ============ */
+  .bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  .bg i{position:absolute;border-radius:50%;filter:blur(90px);will-change:transform;animation:drift 26s ease-in-out infinite alternate}
+  .bg i:nth-child(1){width:560px;height:560px;left:-140px;top:-160px;background:var(--orb1)}
+  .bg i:nth-child(2){width:520px;height:520px;right:-120px;top:18%;background:var(--orb2);animation-duration:32s;animation-delay:-8s}
+  .bg i:nth-child(3){width:460px;height:460px;left:30%;bottom:-200px;background:var(--orb3);animation-duration:38s;animation-delay:-16s}
+  @keyframes drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(60px,40px,0) scale(1.15)}}
+  header,main,#lock{position:relative;z-index:1}
+
+  /* ============ Header ============ */
+  header{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 24px;color:#fff;
+    background:linear-gradient(115deg,#ff4f00 0%,#ff6f1f 45%,#ff9a4d 100%);box-shadow:0 10px 30px -12px rgba(255,90,0,.55);overflow:hidden}
+  header::before{content:"";position:absolute;inset:0 0 50% 0;background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0));pointer-events:none}
+  header::after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:25%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-20deg);animation:sheen 7s ease-in-out infinite;pointer-events:none}
+  @keyframes sheen{0%,60%{left:-30%}100%{left:130%}}
+  header>*{position:relative;z-index:1}
+  .brand{display:flex;align-items:center;gap:11px}
+  .logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:20px;
+    background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(255,255,255,.12));border:1px solid rgba(255,255,255,.55);
+    box-shadow:0 6px 14px -4px rgba(120,30,0,.45),inset 0 1px 0 rgba(255,255,255,.7)}
+  header h1{margin:0;font-size:17px;font-weight:800;letter-spacing:.1px;line-height:1.1}
+  header h1 small{display:block;font-size:11px;font-weight:500;opacity:.85;letter-spacing:.3px;margin-top:2px}
+  .live-pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 10px;border-radius:99px;font-size:12px;font-weight:600;
+    background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(8px)}
+  .dot{width:10px;height:10px;border-radius:50%;background:#c9ced9;display:inline-block;border:2px solid #fff}
+  .dot.live{background:#22c55e;animation:pulse 1.8s infinite}
+  .dot.err{background:#ef4444}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.75)}70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+  .spacer{flex:1}
+  .tabs{display:inline-flex;gap:3px;padding:4px;border-radius:14px;background:rgba(0,0,0,.16);box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
+  .tabs button{border:0;background:transparent;color:rgba(255,255,255,.88);padding:7px 15px;border-radius:10px;font-weight:600;font-size:13px;box-shadow:none}
+  .tabs button:hover{background:rgba(255,255,255,.16);filter:none}
+  .tabs button.primary{background:#fff;color:#d44700;box-shadow:0 4px 12px -3px rgba(0,0,0,.35)}
+  .hbtns{display:inline-flex;gap:8px}
+  .hbtns button{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.38);padding:7px 12px;border-radius:11px;font-weight:600;font-size:13px;box-shadow:none;backdrop-filter:blur(6px)}
+  .hbtns button:hover{background:rgba(255,255,255,.3);filter:none}
+
+  /* ============ Layout ============ */
+  main{padding:22px 24px 48px;max-width:1480px;margin:0 auto;animation:fadeUp .45s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .pagehead{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+  .pagehead h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.3px}
+  .sub{color:var(--muted);font-size:12.5px;margin:3px 0 0}
+  .pagehead>div{min-width:0;flex:1 1 260px}
+  .pagehead .sub{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  h3{margin:26px 0 10px;font-size:15px;font-weight:700}
+
+  /* ============ Glass surfaces ============ */
+  .glass,.card,.wrap,#settings,.toolbar,.mon{background:var(--card);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);
+    border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--hi),var(--shadow)}
+  .card{padding:16px 18px;position:relative;overflow:hidden}
+  .card b{font-weight:700;font-size:14px}
+
+  /* ============ Controls ============ */
+  label{font-size:11px;font-weight:600;letter-spacing:.35px;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+  input,select,textarea,button{font:inherit;font-size:13px;color:var(--text)}
+  input,select,textarea{padding:8px 11px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--field);text-transform:none;letter-spacing:0;font-weight:500;transition:border-color .2s,box-shadow .2s,background .2s;min-width:0}
+  select option{background:var(--card-solid);color:var(--text)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,90,0,.16)}
+  button{cursor:pointer;padding:8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--card-solid);font-weight:600;
+    box-shadow:0 1px 2px rgba(20,30,70,.06);transition:transform .12s,box-shadow .2s,filter .2s,background .2s;position:relative;overflow:hidden}
+  button:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(20,30,70,.35)}
+  button:active{transform:translateY(0) scale(.97)}
+  button.primary{color:#fff;border-color:transparent;background:linear-gradient(135deg,#ff5a00,#ff8a3d);box-shadow:0 8px 18px -8px rgba(255,90,0,.7),inset 0 1px 0 rgba(255,255,255,.35)}
+  button.primary::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);transition:left .6s}
+  button.primary:hover::after{left:130%}
+  .tabs button.primary::after,.hbtns button::after{display:none}
+  a{color:var(--accent);font-weight:600;text-decoration:none}
+  a:hover{text-decoration:underline}
+  .row2{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+  .hint{font-size:12px;color:var(--muted);margin:10px 2px 0;line-height:1.5}
+  #msg{margin:0 0 14px;padding:10px 14px;border-radius:var(--r-sm);background:rgba(229,56,59,.10);border:1px solid rgba(229,56,59,.28);color:var(--bad);font-size:13px;font-weight:500}
+  #msg:empty{display:none}
+  #rdMsg,#dcMsg{font-size:13px;color:var(--muted);margin:8px 2px;min-height:4px}
+  #rdMsg{color:var(--bad)}
+
+  /* Settings */
+  #settings{display:none;padding:20px;margin-bottom:18px}
+  #settings.open{display:block;animation:fadeUp .35s ease both}
+  #settings input,#settings textarea{width:100%}
+  .setrow{margin-top:12px}
+  .setactions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+
+  /* Filters toolbar */
+  .toolbar{padding:14px 16px;margin-bottom:18px}
+  .fields{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .toolbar details{margin-top:12px;border-top:1px dashed var(--line-strong);padding-top:10px}
+  .toolbar summary{cursor:pointer;color:var(--muted);font-size:12px;font-weight:600;list-style:none;display:inline-flex;gap:6px;align-items:center;user-select:none}
+  .toolbar summary::-webkit-details-marker{display:none}
+  .toolbar summary::before{content:"▸";transition:transform .2s;display:inline-block}
+  .toolbar details[open] summary::before{transform:rotate(90deg)}
+  .toolbar details .fields{margin-top:10px}
+  .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+
+  /* ============ KPI cards ============ */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+  .cards .card{--c:var(--accent);padding:16px 18px 15px;transition:transform .25s cubic-bezier(.2,.7,.2,1),box-shadow .25s;animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) both;
+    background:radial-gradient(160px 80px at 0 0,color-mix(in srgb,var(--c) 17%,transparent),transparent),var(--card)}
+  .cards .card:hover{transform:translateY(-3px);box-shadow:var(--hi),var(--shadow-lg)}
+  .cards .card:nth-child(2){animation-delay:.05s}.cards .card:nth-child(3){animation-delay:.1s}.cards .card:nth-child(4){animation-delay:.15s}.cards .card:nth-child(5){animation-delay:.2s}.cards .card:nth-child(6){animation-delay:.25s}
+  .cards .n{font-size:30px;font-weight:800;letter-spacing:-.8px;line-height:1.1;font-variant-numeric:tabular-nums;word-break:break-word}
+  .cards .l{font-size:12px;color:var(--muted);margin-top:4px;font-weight:500}
+  .kpi-ov .card::after{position:absolute;right:14px;top:14px;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;font-size:17px;
+    background:color-mix(in srgb,var(--c) 15%,transparent);border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
+  .kpi-ov .card:nth-child(1){--c:#6366f1}.kpi-ov .card:nth-child(1)::after{content:"🛵"}
+  .kpi-ov .card:nth-child(2){--c:#0ea5e9}.kpi-ov .card:nth-child(2)::after{content:"📥"}
+  .kpi-ov .card:nth-child(3){--c:#12a150}.kpi-ov .card:nth-child(3)::after{content:"✅"}.kpi-ov .card:nth-child(3) .n{color:var(--ok)}
+  .kpi-ov .card:nth-child(4){--c:#e5383b}.kpi-ov .card:nth-child(4)::after{content:"❌"}.kpi-ov .card:nth-child(4) .n{color:var(--bad)}
+  .kpi-ov .card:nth-child(5){--c:#f59e0b}.kpi-ov .card:nth-child(5)::after{content:"⏱️"}
+  .kpi-ov .card:nth-child(6){--c:#0891b2}.kpi-ov .card:nth-child(6)::after{content:"🚗"}
+  .kpi-doc .card:nth-child(1){--c:#e5383b}.kpi-doc .card:nth-child(1) .n{color:var(--bad)}
+  .kpi-doc .card:nth-child(2){--c:#f59e0b}.kpi-doc .card:nth-child(2) .n{color:var(--warn)}
+  .kpi-doc .card:nth-child(3){--c:#6366f1}.kpi-doc .card:nth-child(4){--c:#12a150}
+
+  /* ============ Charts ============ */
+  .charts{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;margin-bottom:18px}
+  .c-trend{grid-column:span 7}.c-rate{grid-column:span 5}.c-dash{grid-column:span 5}.c-top{grid-column:span 7}
+  .ch-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .ch-h .sub{margin:0}
+  .chartbox{position:relative;height:250px;margin-top:6px}
+  .gc{animation:fadeUp .55s cubic-bezier(.2,.7,.2,1) both}
+  .c-rate{animation-delay:.06s}.c-dash{animation-delay:.12s}.c-top{animation-delay:.18s}
+  .nodata{display:none;position:absolute;inset:48px 0 0 0;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:0 20px}
+  .nodata-on .nodata{display:grid}
+  .nodata-on canvas{opacity:0}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:14px;margin:0 0 6px}
+  .grid2 .card{animation:fadeUp .5s ease both}
+  .grid2 .card:nth-child(2){animation-delay:.06s}.grid2 .card:nth-child(3){animation-delay:.12s}.grid2 .card:nth-child(4){animation-delay:.18s}
+  .docs-charts{display:grid;grid-template-columns:5fr 7fr;gap:14px;margin-bottom:18px}
+
+  /* ============ Monitoring ============ */
+  .mon{margin-bottom:18px;padding:0;overflow:hidden}
+  .mon-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .seg{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--zebra);border:1px solid var(--line)}
+  .seg button{border:0;background:transparent;box-shadow:none;padding:7px 13px;border-radius:10px;color:var(--muted);display:inline-flex;align-items:center;gap:7px}
+  .seg button:hover{color:var(--text);transform:none;box-shadow:none}
+  .seg button.on{background:var(--card-solid);color:var(--text);box-shadow:0 3px 10px -3px rgba(20,30,70,.28)}
+  .bdg{font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 6px;border-radius:99px;display:none;place-items:center;
+    background:var(--info);color:#fff}
+  .bdg.show{display:inline-grid;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+  .bdg.warn{background:var(--warn)}.bdg.bad{background:var(--bad)}
+  @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+  .pane{display:none;padding:14px 14px 12px}
+  .pane.on{display:block;animation:fadeUp .3s ease both}
+  .pane-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+  .pane-bar .cnt{font-size:13px;color:var(--muted);align-self:center}
+  .pane .wrap{box-shadow:none;max-height:300px;background:transparent}
+
+  /* ============ Tables ============ */
+  .wrap{overflow:auto;max-height:68vh}
+  .thead-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+  .thead-row h3{margin:0}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+  th,td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{position:sticky;top:0;z-index:2;background:var(--th);backdrop-filter:blur(10px);color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;cursor:pointer;user-select:none}
+  th:hover{color:var(--accent)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr{transition:background .15s}
+  tbody tr:nth-child(even) td{background:var(--zebra)}
+  tbody tr:hover td{background:var(--hover)}
+  tbody tr:last-child td{border-bottom:0}
+  .wrap::-webkit-scrollbar{height:10px;width:10px}
+  .wrap::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:rgba(120,130,160,.15);color:var(--muted)}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85}
+  .pill.working,.pill.r-good{background:rgba(18,161,80,.14);color:#0e8a43}
+  .pill.ending,.pill.r-avg,.pill.late{background:rgba(245,158,11,.17);color:#b26a00}
+  .pill.break{background:rgba(245,158,11,.17);color:#b26a00}
+  .pill.starting{background:rgba(79,107,237,.14);color:#3b54d6}
+  .pill.r-low{background:rgba(255,90,0,.15);color:#d44700}
+  .pill.r-none{background:var(--bad);color:#fff}
+  .pill.r-short{background:rgba(120,130,160,.15);color:var(--muted)}
+  [data-theme="dark"] .pill.working,[data-theme="dark"] .pill.r-good{color:#4ade80}
+  [data-theme="dark"] .pill.ending,[data-theme="dark"] .pill.r-avg,[data-theme="dark"] .pill.late,[data-theme="dark"] .pill.break{color:#fbbf24}
+  [data-theme="dark"] .pill.starting{color:#93a6ff}
+  [data-theme="dark"] .pill.r-low{color:#ff9a5c}
+  .flag{color:var(--bad);font-weight:600}
+  #rdInsights{font-size:13px;line-height:1.65}
+  #rdInsights ul{margin:8px 0 0;padding-left:18px}
+  #rdInsights li{margin-bottom:4px}
+
+  /* ============ Lock screen ============ */
+  #lock{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
+  .lockcard{width:100%;max-width:370px;text-align:center;padding:34px 30px 28px;border-radius:26px;background:var(--card);backdrop-filter:blur(22px);border:1px solid var(--line);
+    box-shadow:var(--hi),var(--shadow-lg);animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) both;position:relative;z-index:2}
+  .lockcard .logo{width:64px;height:64px;border-radius:20px;font-size:30px;margin:0 auto 14px;color:#fff;background:linear-gradient(145deg,#ff6a1f,#ff9a4d);border-color:rgba(255,255,255,.6)}
+  .lockcard h2{margin:0 0 4px;font-size:21px;font-weight:800;letter-spacing:-.3px}
+  .lockcard p{margin:0 0 18px;color:var(--muted);font-size:13px}
+  .lockcard input{width:100%;margin-bottom:10px;padding:11px 14px;text-align:center}
+  .lockcard button{width:100%;padding:11px}
+  #lockMsg{color:var(--bad);font-size:13px;margin-top:12px;min-height:16px}
+
+  .powered{text-align:center;font-size:12px;font-weight:600;letter-spacing:.6px;color:var(--muted);opacity:.85}
+  .powered b{color:var(--accent);font-weight:800}
+  .lockcard .powered{margin-top:16px}
+  main>.powered{margin-top:18px}
+  @media (max-width:980px){
+    .c-trend,.c-rate,.c-dash,.c-top{grid-column:span 12}.docs-charts{grid-template-columns:1fr}
+  }
+  @media (max-width:720px){
+    header{padding:10px 14px}main{padding:16px 14px 40px}.tabs{order:5;width:100%;overflow-x:auto}.tabs button{flex:1;white-space:nowrap}
+    .grid2{grid-template-columns:1fr}.row2{grid-template-columns:1fr}.pagehead h2{font-size:21px}.cards .n{font-size:26px}
+    .fields>label{flex:1 1 140px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+
+<div id="lock">
+  <div class="lockcard">
+    <div class="logo">🛵</div>
+    <h2 id="lockTitle">Rooster Live Monitor</h2>
+    <p>Enter your password to continue</p>
+    <input id="lockPw" type="password" placeholder="Password" autocomplete="off">
+    <input id="lockPw2" type="password" placeholder="Repeat password" autocomplete="off" style="display:none">
+    <button id="lockBtn" class="primary">Unlock</button>
+    <div id="lockMsg"></div>
+    <div class="powered">Powered by <b>KV</b></div>
+  </div>
+</div>
+
+<header>
+  <div class="brand"><div class="logo">🛵</div><h1>Rooster Live Monitor<small>TOWR-KMZN-ATRP-SMAX · Poweredby KV</small></h1></div>
+  <span class="live-pill"><span id="dot" class="dot"></span><span id="status">Not connected</span></span>
+  <span class="spacer"></span>
+  <nav class="tabs">
+    <button id="tabOv" class="primary">Overview</button>
+    <button id="tabRd">Rider detail</button>
+    <button id="tabDc">Documents</button>
+  </nav>
+  <span class="hbtns">
+    <button id="btnLock" title="Lock now">🔒 Lock</button>
+    <button id="btnTheme" title="Dark / light mode">🌙</button>
+    <button id="btnSettings">⚙ Settings</button>
+  </span>
+</header>
+
+<!-- ======================= OVERVIEW ======================= -->
+<main id="mainOverview">
+  <div id="settings">
+    <div class="row2">
+      <label>Web app URL (ends with /exec)<input id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label>Secret<input id="cfgSecret" type="password" placeholder="your SECRET"></label>
+    </div>
+    <div class="row2 setrow">
+      <label>Break removal Google Form link<input id="cfgForm" placeholder="https://docs.google.com/forms/d/e/.../viewform"></label>
+      <span class="hint" style="align-self:end;margin:0">Email, company code, rider ID and "Remove Break" are filled in automatically.</span>
+    </div>
+    <label class="setrow">Dashboards for the form: one line each, dashboard name | email | company code
+      <textarea id="cfgDashMap" rows="5" placeholder="1A - B - ATRP | supplier1@company.com | ATRP"></textarea></label>
+    <div class="row2 setrow">
+      <label>App name (header and login screen)<input id="cfgTitle" placeholder="Rooster Live Monitor"></label>
+      <span class="hint" style="align-self:end;margin:0">Leave empty for the default name.</span>
+    </div>
+    <label class="setrow">Rename dashboards: one line each, <b>original name | new name</b>
+      <textarea id="cfgAlias" rows="4" placeholder="1A - B - ATRP | Kuwait City Bikes"></textarea></label>
+    <div class="hint">Only changes what you see in this app. Sheet history and the Tampermonkey scripts keep the original names. Use the original name on the left exactly as it appears in the Dashboard filter.</div>
+    <div class="setactions"><button type="button" id="btnFillDash">Fill dashboard names from data</button></div>
+    <div class="hint">Saved only in this browser. Use the same URL and secret as the browser snippets. For prefill: in the form, menu (⋮) &gt; Get pre-filled link, fill dummy values, copy the link, and read the entry.NUMBER of each field from it.</div>
+    <div class="setactions">
+      <button type="button" id="btnChangePw">Change password</button>
+      <button type="button" id="btnShare" title="Download a copy with all settings built in, so other devices only need the password">Make shared copy</button>
+      <button class="primary" id="btnSave">Save and load</button>
+    </div>
+  </div>
+
+  <div class="pagehead">
+    <div><h2>Live overview</h2><p class="sub" id="updated"></p></div>
+    <span class="spacer"></span>
+    <button id="btnRefresh">↻ Refresh now</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="fields">
+      <label>Dashboard<select id="fDash"><option value="">All dashboards</option></select></label>
+      <label>Vehicle<select id="fVeh"><option value="">All</option><option value="Car">Car</option><option value="Bike">Bike</option></select></label>
+      <label>From<input type="date" id="fFrom"></label>
+      <label>To<input type="date" id="fTo"></label>
+      <label>Status<select id="fStatus"><option value="">All</option></select></label>
+      <label>Search driver<input id="fSearch" placeholder="name or ID" style="width:150px"></label>
+      <label>View<select id="fView"><option value="shift">Per shift</option><option value="day">Per driver per day</option><option value="perf">Shift performance (rating)</option><option value="rank">Rider ranking (date range)</option></select></label>
+    </div>
+    <details>
+      <summary>Rating thresholds &amp; auto refresh</summary>
+      <div class="fields">
+        <label>Good if orders/hr ≥<input type="number" step="0.1" id="fGood" value="1" style="width:90px"></label>
+        <label>Low if orders/hr &lt;<input type="number" step="0.1" id="fLow" value="0.5" style="width:90px"></label>
+        <label>Auto refresh<select id="fAuto"><option value="60">Every 1 min</option><option value="30">Every 30 sec</option><option value="300">Every 5 min</option><option value="0">Off</option></select></label>
+      </div>
+    </details>
+  </div>
+
+  <div id="msg"></div>
+
+  <div class="cards kpi-ov">
+    <div class="card"><div class="n" id="cDrivers">0</div><div class="l">Drivers / rows</div></div>
+    <div class="card"><div class="n" id="cAcc">0</div><div class="l">Accepted</div></div>
+    <div class="card"><div class="n" id="cComp">0</div><div class="l">Completed</div></div>
+    <div class="card"><div class="n" id="cCan">0</div><div class="l">Cancelled</div></div>
+    <div class="card"><div class="n" id="cHours">0</div><div class="l">Hours worked</div></div>
+    <div class="card"><div class="n" id="cVeh">0 / 0</div><div class="l">Car / Bike</div></div>
+  </div>
+
+  <section class="charts">
+    <div class="card gc c-trend"><div class="ch-h"><b id="chTrendTitle">Orders trend</b><span class="sub" id="chTrendSub"></span></div><div class="chartbox"><canvas id="chTrend"></canvas></div><div class="nodata">No data for this selection</div></div>
+    <div class="card gc c-rate"><div class="ch-h"><b>Shift ratings</b><span class="sub">by orders per hour</span></div><div class="chartbox"><canvas id="chRate"></canvas></div><div class="nodata">No data for this selection</div></div>
+    <div class="card gc c-dash"><div class="ch-h"><b>Orders by dashboard</b><span class="sub">completed vs cancelled</span></div><div class="chartbox"><canvas id="chDash"></canvas></div><div class="nodata">No data for this selection</div></div>
+    <div class="card gc c-top"><div class="ch-h"><b>Top riders</b><span class="sub">most completed orders</span></div><div class="chartbox"><canvas id="chTop"></canvas></div><div class="nodata">No completed orders for this selection</div></div>
+  </section>
+
+  <section class="mon">
+    <div class="mon-head">
+      <div class="seg" id="monTabs">
+        <button class="on" data-p="paneBrk">☕ On break <em class="bdg warn" id="bdgBrk"></em></button>
+        <button data-p="paneIdle">📍 Location watch <em class="bdg" id="bdgIdle"></em></button>
+        <button data-p="paneGps">🛰️ GPS jumps <em class="bdg bad" id="bdgGps"></em></button>
+      </div>
+      <span class="sub" style="margin:0">Live alerts · not affected by the filters above</span>
+    </div>
+
+    <div class="pane on" id="paneBrk">
+      <div class="pane-bar">
+        <span class="cnt" id="brkCount"></span>
+        <span class="spacer"></span>
+        <button id="btnBrkForm" class="primary" title="Raise a break removal request in Google Forms">📝 Request break removal</button>
+      </div>
+      <div class="wrap">
+        <table id="brkTbl"><thead><tr><th>Rider</th><th>Dashboard</th><th>Status</th><th>Break type</th><th>Reason</th><th>First seen on break</th><th class="num">Minutes</th><th class="num">Break so far (Rooster, min)</th><th>Request</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="hint">Riders whose status is not "working". Minutes are counted from the first reading on break, so a break that began before the sheet noticed it is longer than shown. Only riders seen in the last 20 minutes are listed.</div>
+    </div>
+
+    <div class="pane" id="paneIdle">
+      <div class="pane-bar">
+        <button id="btnLoc">Location capture: ?</button>
+        <label>Still for at least (min)<input type="number" id="fIdle" value="30" min="5" style="width:100px"></label>
+        <span class="cnt" id="idleCount"></span>
+      </div>
+      <div class="wrap">
+        <table id="idleTbl"><thead><tr><th>Rider</th><th>Dashboard</th><th>Zone</th><th class="num">Still (min)</th><th>Since</th><th class="num">Active orders</th><th class="num">Accepted</th><th class="num">GPS age (min)</th><th>Location</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="hint">Lists riders who stayed in the same place, with no active order and no new accepted order, for the minutes above. Only riders seen in the last 20 minutes are shown.</div>
+    </div>
+
+    <div class="pane" id="paneGps">
+      <div class="pane-bar"><span class="cnt" id="gpsCount"></span></div>
+      <div class="wrap">
+        <table id="gpsTbl"><thead><tr><th>Time</th><th>Rider</th><th>Dashboard</th><th>Type</th><th class="num">Distance (km)</th><th class="num">Minutes between</th><th class="num">Speed (km/h)</th><th class="num">Active orders</th><th>Map</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="hint">An alert means the position moved further than a car could drive in the time between two GPS updates, or jumped away and straight back. It is a lead to check, not proof: bad GPS signal can also cause jumps. Open both map points before acting on a rider.</div>
+    </div>
+  </section>
+
+  <div class="thead-row">
+    <h3>Shift data</h3>
+    <span class="spacer"></span>
+    <button class="primary" id="btnXlsx">⬇ Export Excel (filtered)</button>
+    <button id="btnXlsxSplit">Excel: one sheet per dashboard</button>
+    <button id="btnCsv">CSV</button>
+  </div>
+  <div class="wrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="powered">Powered by <b>KV</b></div>
+</main>
+
+<!-- ======================= RIDER DETAIL ======================= -->
+<main id="riderMain" style="display:none">
+  <div class="pagehead"><div><h2>Rider detail</h2><p class="sub">Orders, stays, breaks and GPS alerts for one rider</p></div></div>
+  <div class="toolbar">
+    <div class="fields">
+      <label>Rider<input id="rdSearch" list="rdList" placeholder="type name or ID" style="width:300px;max-width:100%"><datalist id="rdList"></datalist></label>
+      <label>From<input type="date" id="rdFrom"></label>
+      <label>To<input type="date" id="rdTo"></label>
+      <label>Stay counts if still ≥ (min)<input type="number" id="rdStay" value="15" min="5" style="width:110px"></label>
+      <button class="primary" id="rdLoad">Show rider</button>
+    </div>
+  </div>
+  <div id="rdMsg"></div>
+  <div class="cards" id="rdCards"></div>
+  <div class="grid2">
+    <div class="card"><b>Orders and hours per day</b><div class="chartbox"><canvas id="chOrders"></canvas></div></div>
+    <div class="card"><b>Time stayed in one place with no order (min per day)</b><div class="chartbox"><canvas id="chStay"></canvas></div></div>
+    <div class="card"><b>Time by break type / non-working status (min)</b><div class="chartbox"><canvas id="chBreak"></canvas></div></div>
+    <div class="card"><b>Where to focus</b><div id="rdInsights"></div></div>
+  </div>
+  <h3>Day by day</h3>
+  <div class="wrap" style="max-height:40vh"><table id="rdDays"><thead></thead><tbody></tbody></table></div>
+  <h3>Stays in the same place</h3>
+  <div class="wrap" style="max-height:40vh"><table id="rdStays"><thead></thead><tbody></tbody></table></div>
+</main>
+
+<!-- ======================= DOCUMENTS ======================= -->
+<main id="docsMain" style="display:none">
+  <div class="pagehead"><div><h2>Contracts &amp; documents</h2><p class="sub">Know which rider needs which document renewed, before it expires</p></div></div>
+  <div class="toolbar">
+    <div class="fields">
+      <label>View<select id="dcView"><option value="contract">Contract expiry</option><option value="rider">Per rider (contract + due documents)</option><option value="docs">Other documents</option><option value="all">All dates</option></select></label>
+      <label>Vehicle<select id="dcVeh"><option value="">All</option></select></label>
+      <label>Dashboard<select id="dcDash"><option value="">All</option></select></label>
+      <label>Company<select id="dcCo"><option value="">All</option></select></label>
+      <label>Document<select id="dcDoc"><option value="">All</option></select></label>
+      <label>Show<select id="dcShow"><option value="due">Due and expired</option><option value="expired">Expired only</option><option value="all">Everything</option></select></label>
+      <label>Alert within (days)<input type="number" id="dcDays" min="1" max="365" value="15" style="width:90px"></label>
+      <label>Search<input id="dcSearch" placeholder="name or ID" style="width:150px"></label>
+      <button class="primary" id="dcRefresh">↻ Refresh</button>
+      <button id="dcExport">⬇ Export CSV</button>
+    </div>
+  </div>
+  <div class="cards kpi-doc">
+    <div class="card"><div class="n" id="dcExpired">0</div><div class="l">Expired</div></div>
+    <div class="card"><div class="n" id="dcDue">0</div><div class="l">Due soon</div></div>
+    <div class="card"><div class="n" id="dcRiders">0</div><div class="l">Riders affected</div></div>
+    <div class="card"><div class="n" id="dcTotal">0</div><div class="l">Documents tracked</div></div>
+  </div>
+  <section class="docs-charts">
+    <div class="card gc"><div class="ch-h"><b>Document health</b><span class="sub">current selection</span></div><div class="chartbox"><canvas id="chDocStatus"></canvas></div><div class="nodata">No documents for this selection</div></div>
+    <div class="card gc"><div class="ch-h"><b>What needs renewing</b><span class="sub">expired and due soon, by document</span></div><div class="chartbox"><canvas id="chDocType"></canvas></div><div class="nodata">Nothing is due 🎉</div></div>
+  </section>
+  <div id="dcMsg"></div>
+  <div class="wrap" id="dcWrapR" style="display:none"><table id="dcTblR"><thead><tr><th>Rider ID</th><th>Rider</th><th>Dashboard</th><th>Company</th><th>Vehicle</th><th>Contract ends</th><th>Due documents (not criminal record)</th></tr></thead><tbody></tbody></table></div>
+  <div class="wrap" id="dcWrap"><table id="dcTbl"><thead><tr><th>Rider ID</th><th>Rider</th><th>Dashboard</th><th>Company</th><th>Vehicle</th><th>Document</th><th>Expiry date</th><th class="num">Days left</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = { get:k=>{ try{return localStorage.getItem(k)||''}catch(e){return ''} }, set:(k,v)=>{ try{localStorage.setItem(k,v)}catch(e){} } };
+
+const ALIAS = () => { const m = {}; store.get('alias').split('\n').forEach(l => { const p = l.split('|').map(t => t.trim()); if(p[0] && p[1]) m[p[0].toLowerCase()] = p[1]; }); return m; };
+const dn = v => { const t = String(v == null ? '' : v); return ALIAS()[t.trim().toLowerCase()] || t; };
+function applyTitle(){ const t = store.get('title') || 'Rooster Live Monitor'; document.title = t; const h = document.querySelector('header h1'); if(h && h.firstChild) h.firstChild.nodeValue = t; $('lockTitle').textContent = t; }
+let RAW = [];          // rows from the sheet
+let VIEW = [];         // rows after filters / grouping
+let sortKey = null, sortDir = 1, timer = null;
+
+const SHIFT_COLS = ['Dashboard','Vehicle','Date','Employee ID','Name','Zone','Shift Start','Shift End','Status','Accepted','Completed','Cancelled','Notified','Hours','Late Min','Utilization','Acceptance','Last Updated'];
+const DAY_COLS   = ['Dashboard','Vehicle','Date','Employee ID','Name','Zone','Shifts','Accepted','Completed','Cancelled','Notified','Hours','Late Min'];
+const NUM = new Set(['Accepted','Completed','Cancelled','Notified','Hours','Late Min','Utilization','Acceptance','Shifts','Orders/hr','Completion %','Acceptance %','No-order shifts']);
+const PERF_COLS = ['Dashboard','Vehicle','Date','Employee ID','Name','Zone','Shift Start','Shift End','Hours','Accepted','Completed','Cancelled','Orders/hr','Completion %','Acceptance %','Rating'];
+const RANK_COLS = ['Dashboard','Vehicle','Employee ID','Name','Zone','Shifts','Hours','Accepted','Completed','Cancelled','No-order shifts','Orders/hr','Completion %','Rating'];
+const RCLS = {'Good':'r-good','Average':'r-avg','Low':'r-low','No orders':'r-none','Short shift':'r-short'};
+function rate(hours, completed){
+  const good = +$('fGood').value || 1, low = +$('fLow').value || 0.5;
+  if(hours < 1) return 'Short shift';
+  if(completed === 0) return 'No orders';
+  const o = completed / hours;
+  return o >= good ? 'Good' : (o >= low ? 'Average' : 'Low');
+}
+
+function vehicleOf(name){ return /\s-\s*B\s*-\s/i.test(String(name)) ? 'Bike' : 'Car'; }   // "... 1A - B - ATRP" = bike
+function vIcon(name){ return vehicleOf(name) === 'Bike' ? '🏍️ ' : '🚗 '; }
+function today(){ return new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Kuwait'}); }
+
+let LOCKED = true;
+async function load(){
+  if(LOCKED) return;
+  const url = store.get('url'), secret = store.get('secret');
+  if(!url || !secret){ $('settings').classList.add('open'); setStatus('Not connected','');
+    return; }
+  try{
+    setStatus('Loading...','');
+    const r = await fetch(url + '?action=shifts&secret=' + encodeURIComponent(secret));
+    const j = await r.json();
+    if(j.error) throw new Error(j.error === 'denied' ? 'Wrong secret' : j.error);
+    RAW = j.rows || [];
+    const isIso = s => /^\d{4}-\d{2}-\d{2}T.*Z$/.test(s);
+    const kwTime = s => {
+      const m = {};
+      new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kuwait', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false})
+        .formatToParts(new Date(s)).forEach(x => m[x.type] = x.value);
+      return m.year + '-' + m.month + '-' + m.day + ' ' + (m.hour === '24' ? '00' : m.hour) + ':' + m.minute;
+    };
+    const nd = v => {
+      const s = String(v == null ? '' : v).trim();
+      if(isIso(s)) return kwTime(s).slice(0,10);
+      if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+      const d = new Date(s);
+      return isNaN(d) ? s : d.toLocaleDateString('en-CA', {timeZone:'Asia/Kuwait'});
+    };
+    RAW.forEach(r => {
+      r['Date'] = nd(r['Date']);
+      r['Vehicle'] = vehicleOf(r['Name']); r['Dashboard'] = dn(r['Dashboard']);
+      ['Shift Start','Shift End','Last Updated'].forEach(k => { const s = String(r[k] == null ? '' : r[k]); if(isIso(s)) r[k] = kwTime(s); });
+    });
+    if(!window._init){
+      window._init = true;
+      const ds = RAW.map(r=>String(r['Date'])).filter(Boolean).sort();
+      const last = ds[ds.length-1];
+      if(last && last < $('fFrom').value){ $('fFrom').value = last; $('fTo').value = last; }
+    }
+    $('msg').textContent = '';
+    setStatus('Live', 'live');
+    const cnt = {};
+    RAW.forEach(r => { cnt[r['Date']] = (cnt[r['Date']] || 0) + 1; });
+    const dl = Object.keys(cnt).sort().reverse().slice(0, 10).map(k => k + ' (' + cnt[k] + ')').join(', ');
+    $('updated').textContent = 'Loaded ' + RAW.length + ' shift rows at ' + new Date().toLocaleTimeString() + '. Dates in data: ' + dl;
+    fillFilters();
+    render();
+    loadIdle();
+    loadBreaksNow();
+    loadGps();
+    fillRiders();
+  }catch(err){
+    setStatus('Error', 'err');
+    $('msg').textContent = 'Could not load: ' + err.message + '. Check the Web app URL (must end with /exec), the secret, and that the script has the doGet function and is redeployed with a New version.';
+  }
+}
+
+function setStatus(t, cls){ $('status').textContent = t; $('dot').className = 'dot ' + cls; }
+
+function fillFilters(){
+  const keep = {d:$('fDash').value, s:$('fStatus').value};
+  const dashes = [...new Set(RAW.map(r=>r['Dashboard']))].filter(Boolean).sort();
+  const stats = [...new Set(RAW.map(r=>r['Status']))].filter(Boolean).sort();
+  $('fDash').innerHTML = '<option value="">All dashboards</option>' + dashes.map(d=>`<option>${esc(d)}</option>`).join('');
+  $('fStatus').innerHTML = '<option value="">All</option>' + stats.map(d=>`<option>${esc(d)}</option>`).join('');
+  $('fDash').value = keep.d; $('fStatus').value = keep.s;
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function filtered(){
+  const veh = $('fVeh').value, dash = $('fDash').value, st = $('fStatus').value, q = $('fSearch').value.trim().toLowerCase();
+  const from = $('fFrom').value, to = $('fTo').value;
+  return RAW.filter(r=>{
+    if(dash && r['Dashboard'] !== dash) return false;
+    if(veh && r['Vehicle'] !== veh) return false;
+    if(st && r['Status'] !== st) return false;
+    if(from && String(r['Date']) < from) return false;
+    if(to && String(r['Date']) > to) return false;
+    if(q && !(String(r['Name']).toLowerCase().includes(q) || String(r['Employee ID']).includes(q))) return false;
+    return true;
+  });
+}
+
+function asShiftRow(r){
+  return {
+    'Vehicle':r['Vehicle'],
+    'Dashboard':r['Dashboard'], 'Date':r['Date'], 'Employee ID':r['Employee ID'], 'Name':r['Name'], 'Zone':r['Zone'],
+    'Shift Start':r['Shift Start'], 'Shift End':r['Shift End'], 'Status':r['Status'],
+    'Accepted':+r['Accepted']||0, 'Completed':+r['Completed']||0, 'Cancelled':+r['Cancelled']||0, 'Notified':+r['Notified']||0,
+    'Hours':+((+r['Worked Sec']||0)/3600).toFixed(2), 'Late Min':Math.round((+r['Late Sec']||0)/60),
+    'Utilization':r['Utilization'], 'Acceptance':r['Acceptance'], 'Last Updated':r['Last Updated']
+  };
+}
+
+function build(){
+  const rows = filtered().map(asShiftRow);
+  const view = $('fView').value;
+  if(view === 'shift') return { cols:SHIFT_COLS, rows };
+  if(view === 'perf'){
+    return { cols:PERF_COLS, rows: rows.map(r => ({
+      'Vehicle':r['Vehicle'],
+      'Dashboard':r['Dashboard'], 'Date':r['Date'], 'Employee ID':r['Employee ID'], 'Name':r['Name'], 'Zone':r['Zone'],
+      'Shift Start':r['Shift Start'], 'Shift End':r['Shift End'], 'Hours':r['Hours'],
+      'Accepted':r['Accepted'], 'Completed':r['Completed'], 'Cancelled':r['Cancelled'],
+      'Orders/hr': r['Hours'] > 0 ? +(r['Completed'] / r['Hours']).toFixed(2) : 0,
+      'Completion %': r['Accepted'] ? Math.round(r['Completed'] / r['Accepted'] * 100) : 0,
+      'Acceptance %': Math.round((+r['Acceptance'] || 0) * 100),
+      'Rating': rate(r['Hours'], r['Completed'])
+    })) };
+  }
+  if(view === 'rank'){
+    const g = {};
+    rows.forEach(r => {
+      const k = r['Dashboard'] + '|' + r['Employee ID'];
+      const o = g[k] || (g[k] = { 'Dashboard':r['Dashboard'], 'Employee ID':r['Employee ID'], 'Name':r['Name'], 'Zone':r['Zone'],
+        'Vehicle':r['Vehicle'], 'Shifts':0, 'Hours':0, 'Accepted':0, 'Completed':0, 'Cancelled':0, 'No-order shifts':0 });
+      o['Shifts']++; o['Hours'] = +(o['Hours'] + r['Hours']).toFixed(2);
+      o['Accepted'] += r['Accepted']; o['Completed'] += r['Completed']; o['Cancelled'] += r['Cancelled'];
+      if(r['Hours'] >= 1 && r['Completed'] === 0) o['No-order shifts']++;
+    });
+    const out = Object.values(g).map(o => Object.assign(o, {
+      'Orders/hr': o['Hours'] > 0 ? +(o['Completed'] / o['Hours']).toFixed(2) : 0,
+      'Completion %': o['Accepted'] ? Math.round(o['Completed'] / o['Accepted'] * 100) : 0,
+      'Rating': rate(o['Hours'], o['Completed'])
+    }));
+    return { cols:RANK_COLS, rows:out };
+  }
+  const g = {};
+  rows.forEach(r=>{
+    const k = [r['Dashboard'], r['Date'], r['Employee ID']].join('|');
+    const o = g[k] || (g[k] = { 'Dashboard':r['Dashboard'], 'Date':r['Date'], 'Employee ID':r['Employee ID'], 'Name':r['Name'], 'Zone':r['Zone'],
+      'Vehicle':r['Vehicle'], 'Shifts':0, 'Accepted':0, 'Completed':0, 'Cancelled':0, 'Notified':0, 'Hours':0, 'Late Min':0 });
+    o['Shifts']++; ['Accepted','Completed','Cancelled','Notified','Late Min'].forEach(c=>o[c]+=r[c]);
+    o['Hours'] = +(o['Hours'] + r['Hours']).toFixed(2);
+  });
+  return { cols:DAY_COLS, rows:Object.values(g) };
+}
+
+function render(){
+  const b = build();
+  VIEW = b.rows;
+  if(sortKey && b.cols.includes(sortKey)){
+    VIEW.sort((x,y)=>{ const a=x[sortKey], c=y[sortKey]; return (typeof a==='number' && typeof c==='number' ? a-c : String(a).localeCompare(String(c))) * sortDir; });
+  } else if($('fView').value === 'rank'){
+    VIEW.sort((x,y)=> y['Orders/hr'] - x['Orders/hr']);
+  } else {
+    VIEW.sort((x,y)=> String(y['Date']).localeCompare(String(x['Date'])) || String(x['Name']).localeCompare(String(y['Name'])));
+  }
+  $('tbl').tHead.innerHTML = '<tr>' + b.cols.map(c=>`<th class="${NUM.has(c)?'num':''}" data-k="${c}">${c}${sortKey===c?(sortDir>0?' ▲':' ▼'):''}</th>`).join('') + '</tr>';
+  $('tbl').tBodies[0].innerHTML = VIEW.map(r=>'<tr>' + b.cols.map(c=>{
+    let v = r[c]; if(v===undefined||v===null) v='';
+    if(c==='Rating') return `<td><span class="pill ${RCLS[v]||''}">${esc(v)}</span></td>`;
+    if(c==='Status') return `<td><span class="pill ${esc(v)}">${esc(v)}</span></td>`;
+    return `<td class="${NUM.has(c)?'num':''}">${esc(v)}</td>`;
+  }).join('') + '</tr>').join('');
+  const sum = c => VIEW.reduce((a,r)=>a+(+r[c]||0),0);
+  $('cDrivers').textContent = VIEW.length;
+  $('cAcc').textContent = sum('Accepted'); $('cComp').textContent = sum('Completed'); $('cCan').textContent = sum('Cancelled');
+  $('cHours').textContent = sum('Hours').toFixed(1);
+  $('cVeh').textContent = VIEW.filter(r => r['Vehicle'] === 'Car').length + ' / ' + VIEW.filter(r => r['Vehicle'] === 'Bike').length;
+  drawOverview();
+}
+
+function stamp(){ return new Date().toLocaleString('sv-SE',{timeZone:'Asia/Kuwait'}).replace(/[: ]/g,'-').slice(0,16); }
+
+function exportXlsx(){
+  if(!VIEW.length){ alert('No rows to export'); return; }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(VIEW), 'Export');
+  XLSX.writeFile(wb, 'rooster-' + ($('fDash').value || 'all') + '-' + stamp() + '.xlsx');
+}
+
+function exportSplit(){
+  if(!VIEW.length){ alert('No rows to export'); return; }
+  const wb = XLSX.utils.book_new();
+  const names = [...new Set(VIEW.map(r=>r['Dashboard']))];
+  names.forEach(n=>{
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(VIEW.filter(r=>r['Dashboard']===n)), String(n).slice(0,31).replace(/[\\\/?*\[\]:]/g,'-'));
+  });
+  // summary sheet: totals per dashboard per date
+  const g = {};
+  VIEW.forEach(r=>{ const k=r['Dashboard']+'|'+r['Date']; const o=g[k]||(g[k]={Dashboard:r['Dashboard'],Date:r['Date'],Accepted:0,Completed:0,Cancelled:0,Hours:0});
+    o.Accepted+=r['Accepted']; o.Completed+=r['Completed']; o.Cancelled+=r['Cancelled']; o.Hours=+(o.Hours+r['Hours']).toFixed(2); });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.values(g)), 'Summary');
+  XLSX.writeFile(wb, 'rooster-by-dashboard-' + stamp() + '.xlsx');
+}
+
+function exportCsv(){
+  if(!VIEW.length){ alert('No rows to export'); return; }
+  const ws = XLSX.utils.json_to_sheet(VIEW);
+  const blob = new Blob(['\ufeff' + XLSX.utils.sheet_to_csv(ws)], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'rooster-' + ($('fDash').value || 'all') + '-' + stamp() + '.csv'; a.click();
+}
+
+function setAuto(){
+  clearInterval(timer);
+  const s = +$('fAuto').value;
+  if(s > 0) timer = setInterval(load, s * 1000);
+}
+
+let LOC_ON = false;
+async function loadIdle(){
+  const url = store.get('url'), secret = store.get('secret');
+  if(!url || !secret) return;
+  try{
+    const r = await fetch(url + '?action=idle&min=' + encodeURIComponent($('fIdle').value || 30) + '&secret=' + encodeURIComponent(secret));
+    const j = await r.json();
+    if(j.error) throw new Error(j.error === 'denied' ? 'wrong secret' : j.error);
+    LOC_ON = !!j.loc;
+    $('btnLoc').textContent = 'Location capture: ' + (LOC_ON ? 'ON' : 'OFF');
+    $('btnLoc').className = LOC_ON ? 'primary' : '';
+    const rows = (j.rows || []).map(x => Object.assign(x, { dashboard:dn(x.dashboard) })).sort((a,b) => b.minutes - a.minutes);
+    $('idleCount').textContent = LOC_ON ? rows.length + ' rider(s) still for ' + ($('fIdle').value || 30) + '+ min with no new orders' : 'Capture is off';
+    $('idleTbl').tBodies[0].innerHTML = rows.map(x =>
+      `<tr><td>${esc(x.name)}</td><td>${esc(x.dashboard)}</td><td>${esc(x.zone)}</td><td class="num"><b>${x.minutes}</b></td><td>${esc(x.since)}</td><td class="num">${x.active}</td><td class="num">${x.accepted}</td><td class="num">${x.gpsAge}</td><td><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.lat},${x.lon}">Map</a></td></tr>`
+    ).join('');
+  }catch(err){
+    $('idleCount').textContent = 'Location data not available yet: ' + err.message + ' (update the script and redeploy)';
+  }
+}
+$('btnLoc').onclick = async ()=>{
+  const url = store.get('url'), secret = store.get('secret');
+  if(!url || !secret) return;
+  try{ await fetch(url + '?action=setloc&on=' + (LOC_ON ? 0 : 1) + '&secret=' + encodeURIComponent(secret)); }catch(e){}
+  loadIdle();
+};
+$('fIdle').onchange = loadIdle;
+
+const FORM_DEFAULT = 'https://docs.google.com/forms/d/e/1FAIpQLSdJ6SQ9-hVHWrShymCzCbCbxTTrulBmvUsO0v4VTu_XqPV-CA/viewform';
+const FORM_IDS_DEFAULT = 'emailAddress,entry.1089342924,entry.1199224082';   // email, company code, rider ID
+const FORM_REQUEST_ID = 'entry.1419788362', FORM_REQUEST = 'Remove Break / \u0625\u0632\u0627\u0644\u0629 \u0641\u0627\u0635\u0644';
+let BRK_ROWS = [];
+function riderIdOf(x){
+  if(x && x.id) return x.id;
+  const m = RAW.find(r => String(r['Name']) === String(x.name) && String(r['Dashboard']) === String(x.dashboard)) || RAW.find(r => String(r['Name']) === String(x.name));
+  return m ? m['Employee ID'] : '';
+}
+function dashInfo(name){
+  const n = String(name || '').trim().toLowerCase();
+  for(const line of store.get('dashMap').split('\n')){
+    const p = line.split('|').map(t => t.trim());
+    if(p[0] && (p[0].toLowerCase() === n || dn(p[0]).toLowerCase() === n)) return { email:p[1] || '', code:p[2] || '' };
+  }
+  return { email:'', code:'' };
+}
+function formBase(){
+  let b = (store.get('form') || FORM_DEFAULT).split('?')[0].replace(/\/formResponse$/, '/viewform');
+  return b;
+}
+function openBreakForm(x){
+  const base = formBase();
+  if(!x){ window.open(base, '_blank', 'noopener'); return; }
+  const d = dashInfo(x.dashboard), rid = riderIdOf(x);
+  const vals = [d.email, d.code || x.dashboard, rid];
+  const ids = FORM_IDS_DEFAULT.split(',').map(t => t.trim());
+  const q = ['usp=pp_url'].concat(ids.slice(0, 3).map((id, i) => /^(entry\.\d+|emailAddress)$/.test(id) && vals[i] !== '' ? encodeURIComponent(id) + '=' + encodeURIComponent(vals[i]) : '').filter(Boolean)).concat([FORM_REQUEST_ID + '=' + encodeURIComponent(FORM_REQUEST)]);
+  window.open(base + '?' + q.join('&'), '_blank', 'noopener');
+  $('brkCount').textContent = 'Form opened with ' + (d.email || 'no email set for this dashboard') + ' | ' + vals[1] + ' | ' + rid;
+}
+async function loadBreaksNow(){
+  const url = store.get('url'), secret = store.get('secret');
+  if(!url || !secret) return;
+  try{
+    const r = await fetch(url + '?action=now&secret=' + encodeURIComponent(secret));
+    const j = await r.json();
+    if(j.error) throw new Error(j.error === 'denied' ? 'wrong secret' : j.error);
+    const rows = (j.rows || []).map(x => Object.assign(x, { dashboard:dn(x.dashboard) })).sort((a,b) => b.minutes - a.minutes);
+    const byName = by => BY_NAMES[String(by || '').toLowerCase()] || (by ? 'Break by ' + by : 'Break (no type given)');
+    const pretty = s => String(s || '').replace(/^.*::/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+    const brk = rows.filter(x => /break/i.test(String(x.status)));
+    const lateN = rows.filter(x => x.status === 'late').length, startN = rows.filter(x => x.status === 'starting').length;
+    BRK_ROWS = brk;
+    $('brkCount').textContent = brk.length + ' rider(s) on break now' + (lateN ? ' | ' + lateN + ' late to start' : '') + (startN ? ' | ' + startN + ' starting' : '');
+    $('brkTbl').tBodies[0].innerHTML = brk.map(x =>
+      `<tr><td>${esc(x.name)}</td><td>${esc(x.dashboard)}</td><td><span class="pill ending">${esc(x.status)}</span></td><td>${esc(byName(x.by))}</td><td>${esc(pretty(x.reason))}</td><td>${esc(x.since)}</td><td class="num"><b>${x.minutes}</b></td><td class="num">${x.breakMin}</td><td><a href="#" class="brkReq" data-i="${BRK_ROWS.indexOf(x)}">Request</a></td></tr>`
+    ).join('');
+  }catch(err){
+    $('brkCount').textContent = 'Break data not available yet: ' + err.message + ' (update the script and redeploy)';
+  }
+}
+
+async function loadGps(){
+  const url = store.get('url'), secret = store.get('secret');
+  if(!url || !secret) return;
+  try{
+    const r = await fetch(url + '?action=gps&secret=' + encodeURIComponent(secret));
+    const j = await r.json();
+    if(j.error) throw new Error(j.error === 'denied' ? 'wrong secret' : j.error);
+    const rows = (j.rows || []).map(x => Object.assign(x, { dashboard:dn(x.dashboard) }));
+    const by = {}; rows.forEach(x => { by[x.name] = (by[x.name] || 0) + 1; });
+    const top = Object.keys(by).sort((a,b) => by[b] - by[a]).slice(0, 5).map(k => k + ' (' + by[k] + ')').join(', ');
+    $('gpsCount').textContent = rows.length + ' alert(s) recorded' + (top ? ' | most alerts: ' + top : '');
+    $('gpsTbl').tBodies[0].innerHTML = rows.slice(0, 100).map(x =>
+      `<tr><td>${esc(x.time)}</td><td>${esc(x.name)}</td><td>${esc(x.dashboard)}</td><td>${esc(x.type)}</td><td class="num"><b>${x.km}</b></td><td class="num">${x.minutes}</td><td class="num">${x.kmh}</td><td class="num">${x.active}</td>` +
+      `<td><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.fromLat},${x.fromLon}">From</a> | <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.toLat},${x.toLon}">To</a></td></tr>`
+    ).join('');
+  }catch(err){
+    $('gpsCount').textContent = 'GPS alerts not available yet: ' + err.message + ' (update the script and redeploy)';
+  }
+}
+
+/* ---------- Rider detail tab ---------- */
+let RD_MAP = {}, CH = {}, RD_INIT = false;
+function addDays(s, n){ const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0,10); }
+function pct(a, b){ return b > 0 ? Math.round(a / b * 100) : 0; }
+function fillRiders(){
+  const m = {};
+  RAW.forEach(r => { m[r['Employee ID']] = r['Name']; });
+  RD_MAP = {};
+  let html = '';
+  Object.keys(m).sort((a,b) => String(m[a]).localeCompare(String(m[b]))).forEach(id => {
+    const label = m[id] + ' (' + id + ')';
+    RD_MAP[label] = id;
+    html += '<option value="' + esc(label) + '">';
+  });
+  $('rdList').innerHTML = html;
+}
+function showTab(t){
+  $('mainOverview').style.display = t === 'ov' ? '' : 'none';
+  $('riderMain').style.display = t === 'rd' ? '' : 'none';
+  $('docsMain').style.display = t === 'dc' ? '' : 'none';
+  $('tabDc').className = t === 'dc' ? 'primary' : '';
+  if(t === 'dc') loadDocs();
+  $('tabOv').className = t === 'ov' ? 'primary' : '';
+  $('tabRd').className = t === 'rd' ? 'primary' : '';
+  if(t === 'rd' && !RD_INIT){
+    RD_INIT = true;
+    const ds = RAW.map(r => String(r['Date'])).filter(Boolean).sort();
+    const last = ds[ds.length - 1] || today();
+    $('rdTo').value = last; $('rdFrom').value = addDays(last, -6);
+  }
+}
+async function api(action){
+  const url = store.get('url'), secret = store.get('secret');
+  const r = await fetch(url + '?action=' + action + '&secret=' + encodeURIComponent(secret));
+  const j = await r.json();
+  if(j.error) throw new Error(j.error);
+  return j.rows || [];
+}
+function rdCard(n, l){ return '<div class="card"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>'; }
+
+const BY_NAMES = { 'issue_service':'Break by service issue', 'dispatcher':'Break by dispatcher', 'rider':'Break by rider', 'courier':'Break by rider' };
+function parseInfo(info){ try { return info ? JSON.parse(info) : null; } catch(e){ return null; } }
+function breakLabel(st, info){
+  const o = parseInfo(info);
+  if(o && o.performed_by) return BY_NAMES[String(o.performed_by).toLowerCase()] || ('Break by ' + o.performed_by);
+  return st === 'break' ? 'Break (no type given)' : st;
+}
+function reasonOf(info){
+  const o = parseInfo(info);
+  return o && o.reason ? String(o.reason).replace(/^.*::/, '').replace(/([a-z])([A-Z])/g, '$1 $2') : '';
+}
+async function showRider(){
+  const msg = $('rdMsg'); msg.textContent = '';
+  const label = $('rdSearch').value.trim();
+  let id = RD_MAP[label];
+  if(!id){ const m = label.match(/\((\d+)\)\s*$/); id = m ? m[1] : (/^\d+$/.test(label) ? label : null); }
+  if(!id){ msg.textContent = 'Pick a rider from the list (type a name or ID).'; return; }
+  const from = $('rdFrom').value, to = $('rdTo').value;
+  if(!from || !to || from > to){ msg.textContent = 'Check the From and To dates.'; return; }
+  const th = +$('rdStay').value || 15;
+
+  // days in the period
+  const days = []; for(let d = from, n = 0; d <= to && n < 62; d = addDays(d, 1), n++) days.push(d);
+  const per = {}; days.forEach(d => per[d] = { shifts:0, hours:0, acc:0, comp:0, can:0, stay:0, brk:0 });
+
+  // orders (from the Shifts tab)
+  const S = RAW.filter(r => String(r['Employee ID']) === String(id) && r['Date'] >= from && r['Date'] <= to);
+  let acc = 0, comp = 0, can = 0, hrs = 0, zero = 0;
+  S.forEach(r => {
+    const p = per[r['Date']]; if(!p) return;
+    const h = (+r['Worked Sec'] || 0) / 3600;
+    p.shifts++; p.hours += h; p.acc += +r['Accepted'] || 0; p.comp += +r['Completed'] || 0; p.can += +r['Cancelled'] || 0;
+    acc += +r['Accepted'] || 0; comp += +r['Completed'] || 0; can += +r['Cancelled'] || 0; hrs += h;
+    if(h >= 1 && !(+r['Completed'])) zero++;
+  });
+  const myVeh = S.length ? S[0]['Vehicle'] : vehicleOf(label);
+  const all = RAW.filter(r => r['Date'] >= from && r['Date'] <= to && r['Vehicle'] === myVeh);
+  const teamH = all.reduce((a, r) => a + (+r['Worked Sec'] || 0) / 3600, 0);
+  const teamC = all.reduce((a, r) => a + (+r['Completed'] || 0), 0);
+  const teamOph = teamH > 0 ? teamC / teamH : 0;
+  const oph = hrs > 0 ? comp / hrs : 0;
+  const name = S.length ? S[0]['Name'] : label;
+
+  // stays and breaks (extra tabs, may be missing)
+  let notes = [], ST = [], BK = [];
+  try { ST = (await api('stays')).filter(r => String(r['Employee ID']) === String(id) && String(r['Start']).slice(0,10) >= from && String(r['Start']).slice(0,10) <= to && (+r['Minutes'] || 0) >= th); }
+  catch(e){ notes.push('Stay data is not available yet (update the script and turn Location capture ON).'); }
+  try { BK = (await api('breaks')).filter(r => String(r['Employee ID']) === String(id) && String(r['Time']).slice(0,10) >= from && String(r['Time']).slice(0,10) <= to); }
+  catch(e){ notes.push('Break data is not available yet (update the script).'); }
+  let GP = [];
+  try { GP = (await api('gps')).filter(r => String(r.id) === String(id) && String(r.time).slice(0,10) >= from && String(r.time).slice(0,10) <= to); } catch(e){ }
+
+  let stayMin = 0;
+  ST.forEach(r => { const d = String(r['Start']).slice(0,10); const m = +r['Minutes'] || 0; stayMin += m; if(per[d]) per[d].stay += m; });
+
+  // breaks: Rooster's counters (as differences between readings) and time spent in each status
+  BK.sort((a, b) => String(a['Time']).localeCompare(String(b['Time'])));
+  let brkSec = 0, brkCnt = 0; const types = {}, reasons = {};
+  for(let i = 1; i < BK.length; i++){
+    const c = BK[i], p = BK[i-1];
+    const dS = (+c['Break Sec'] >= +p['Break Sec']) ? (+c['Break Sec'] - +p['Break Sec']) : (+c['Break Sec'] || 0);
+    const dC = (+c['Breaks'] >= +p['Breaks']) ? (+c['Breaks'] - +p['Breaks']) : (+c['Breaks'] || 0);
+    brkSec += dS; brkCnt += dC;
+    const dd = String(c['Time']).slice(0,10); if(per[dd]) per[dd].brk += dS / 60;
+    const dur = Math.min((new Date(String(c['Time']).replace(' ','T')) - new Date(String(p['Time']).replace(' ','T'))) / 60000, 30);
+    const st = String(p['Status'] || ''); 
+    if(st && st !== 'working' && st !== 'ending'){
+      const lab = breakLabel(st, p['Status Info']);
+      const rs = reasonOf(p['Status Info']); if(rs) reasons[rs] = (reasons[rs] || 0) + dur;
+      types[lab] = (types[lab] || 0) + dur;
+    }
+  }
+  const brkMin = brkSec / 60;
+
+  // cards
+  $('rdCards').innerHTML =
+    rdCard(esc(name), 'Rider (' + myVeh + ')') +
+    rdCard(comp, 'Completed orders') + rdCard(acc, 'Accepted') + rdCard(can, 'Cancelled') +
+    rdCard(S.length, 'Shifts') + rdCard(hrs.toFixed(1), 'Hours worked') +
+    rdCard(oph.toFixed(2), 'Orders / hour (' + myVeh + ' average ' + teamOph.toFixed(2) + ')') +
+    rdCard(ST.length, 'Stays of ' + th + '+ min') + rdCard(Math.round(stayMin), 'Minutes stayed (no order)') +
+    rdCard(Math.round(brkMin), 'Break minutes') + rdCard(brkCnt, 'Number of breaks') + rdCard(GP.length, 'GPS jump alerts');
+
+  // charts
+  mkChart('o', 'chOrders', { data:{ labels:days, datasets:[
+    { type:'bar', label:'Completed', data:days.map(d => per[d].comp), backgroundColor:'#ff5a00' },
+    { type:'bar', label:'Cancelled', data:days.map(d => per[d].can), backgroundColor:'#dc2626' },
+    { type:'line', label:'Hours worked', data:days.map(d => +per[d].hours.toFixed(1)), borderColor:'#2563eb', yAxisID:'y1' } ] },
+    options:{ maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, title:{display:true,text:'Orders'} }, y1:{ position:'right', beginAtZero:true, grid:{drawOnChartArea:false}, title:{display:true,text:'Hours'} } } } });
+  mkChart('s', 'chStay', { type:'bar', data:{ labels:days, datasets:[{ label:'Minutes stayed', data:days.map(d => Math.round(per[d].stay)), backgroundColor:'#f59e0b' }] },
+    options:{ maintainAspectRatio:false, scales:{ y:{ beginAtZero:true } } } });
+  const tl = Object.keys(types);
+  mkChart('b', 'chBreak', { type:'doughnut', data:{ labels: tl.length ? tl : ['No break data'], datasets:[{ data: tl.length ? tl.map(k => Math.round(types[k])) : [1],
+    backgroundColor:['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2','#64748b'] }] }, options:{ maintainAspectRatio:false } });
+
+  // where to focus
+  const L = [];
+  const diff = teamOph > 0 ? Math.round((oph - teamOph) / teamOph * 100) : 0;
+  L.push(oph < teamOph * 0.7 && hrs >= 3 ? '<span class="flag">Orders per hour ' + oph.toFixed(2) + ' is ' + Math.abs(diff) + '% below the ' + myVeh + ' average (' + teamOph.toFixed(2) + ').</span>'
+    : 'Orders per hour ' + oph.toFixed(2) + ' vs team ' + teamOph.toFixed(2) + ' (' + (diff >= 0 ? '+' : '') + diff + '%).');
+  const sp = pct(stayMin, hrs * 60);
+  L.push(sp >= 15 ? '<span class="flag">Stayed in one place with no order for ' + Math.round(stayMin) + ' min (' + sp + '% of worked time) in ' + ST.length + ' stays.</span>'
+    : 'Stays of ' + th + '+ min: ' + ST.length + ', ' + Math.round(stayMin) + ' min (' + sp + '% of worked time).');
+  if(zero) L.push('<span class="flag">' + zero + ' shift(s) of 1+ hour with no completed order.</span>');
+  const cr = pct(can, acc);
+  L.push(cr >= 10 ? '<span class="flag">Cancelled ' + can + ' of ' + acc + ' accepted orders (' + cr + '%).</span>' : 'Cancelled ' + can + ' of ' + acc + ' accepted orders (' + cr + '%).');
+  const bp = pct(brkMin, hrs * 60);
+  L.push((bp >= 15 ? '<span class="flag">' : '<span>') + 'Break time ' + Math.round(brkMin) + ' min (' + bp + '% of worked time), ' + brkCnt + ' break(s).</span>');
+  if(tl.length) L.push('Non-working time by type: ' + tl.map(k => esc(k) + ' ' + Math.round(types[k]) + ' min').join(', ') + '.');
+  const rl = Object.keys(reasons);
+  if(rl.length) L.push('Break reasons: ' + rl.map(k => esc(k) + ' ' + Math.round(reasons[k]) + ' min').join(', ') + '. Breaks caused by a service issue or the dispatcher are not the rider\'s choice.');
+  if(GP.length) L.push('<span class="flag">' + GP.length + ' GPS jump alert(s) in this period (possible fake GPS). Check the alert list on the Overview and open both map points before acting.</span>');
+  notes.forEach(n => L.push('<i>' + esc(n) + '</i>'));
+  $('rdInsights').innerHTML = '<ul>' + L.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+
+  // tables
+  $('rdDays').tHead.innerHTML = '<tr><th>Date</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">Accepted</th><th class="num">Completed</th><th class="num">Cancelled</th><th class="num">Orders/hr</th><th class="num">Stay min</th><th class="num">Break min</th></tr>';
+  $('rdDays').tBodies[0].innerHTML = days.map(d => { const p = per[d];
+    return '<tr><td>' + d + '</td><td class="num">' + p.shifts + '</td><td class="num">' + p.hours.toFixed(1) + '</td><td class="num">' + p.acc + '</td><td class="num">' + p.comp + '</td><td class="num">' + p.can +
+      '</td><td class="num">' + (p.hours > 0 ? (p.comp / p.hours).toFixed(2) : '0') + '</td><td class="num">' + Math.round(p.stay) + '</td><td class="num">' + Math.round(p.brk) + '</td></tr>'; }).join('');
+  $('rdStays').tHead.innerHTML = '<tr><th>Start</th><th>End</th><th class="num">Minutes</th><th>Dashboard</th><th>Location</th></tr>';
+  $('rdStays').tBodies[0].innerHTML = ST.sort((a, b) => String(b['Start']).localeCompare(String(a['Start']))).map(r =>
+    '<tr><td>' + esc(r['Start']) + '</td><td>' + esc(r['End']) + '</td><td class="num"><b>' + r['Minutes'] + '</b></td><td>' + esc(r['Dashboard']) +
+    '</td><td><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + r['Latitude'] + ',' + r['Longitude'] + '">Map</a></td></tr>').join('');
+}
+$('tabOv').onclick = () => showTab('ov');
+$('tabRd').onclick = () => showTab('rd');
+$('tabDc').onclick = () => showTab('dc');
+$('rdLoad').onclick = showRider;
+$('btnSettings').addEventListener('click', () => showTab('ov'));
+
+(function(){
+  if(store.get('theme') === 'dark'){ document.documentElement.setAttribute('data-theme', 'dark'); $('btnTheme').textContent = '☀️'; }
+  $('btnTheme').onclick = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if(dark) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', 'dark');
+    store.set('theme', dark ? '' : 'dark');
+    $('btnTheme').textContent = dark ? '🌙' : '☀️';
+    afterTheme();
+  };
+})();
+
+$('btnSettings').onclick = ()=> $('settings').classList.toggle('open');
+$('btnBrkForm').onclick = () => openBreakForm(null);
+$('brkTbl').addEventListener('click', e => { const a = e.target.closest('.brkReq'); if(!a) return; e.preventDefault(); openBreakForm(BRK_ROWS[+a.dataset.i]); });
+$('btnSave').onclick = ()=>{ store.set('alias', $('cfgAlias').value.trim()); store.set('title', $('cfgTitle').value.trim()); applyTitle(); store.set('form', $('cfgForm').value.trim()); store.set('dashMap', $('cfgDashMap').value.trim()); store.set('url', $('cfgUrl').value.trim()); store.set('secret', $('cfgSecret').value.trim()); $('settings').classList.remove('open'); load(); };
+$('btnRefresh').onclick = load;
+$('btnXlsx').onclick = exportXlsx;
+$('btnXlsxSplit').onclick = exportSplit;
+$('btnCsv').onclick = exportCsv;
+['fDash','fVeh','fStatus','fFrom','fTo','fView'].forEach(id => $(id).onchange = render);
+['fGood','fLow'].forEach(id => $(id).oninput = render);
+$('fSearch').oninput = render;
+$('fAuto').onchange = setAuto;
+$('tbl').tHead.onclick = e=>{ const k = e.target.dataset && e.target.dataset.k; if(!k) return; sortDir = (sortKey===k) ? -sortDir : 1; sortKey = k; render(); };
+
+$('cfgForm').value = store.get('form') || FORM_DEFAULT; $('cfgDashMap').value = store.get('dashMap'); $('cfgAlias').value = store.get('alias'); $('cfgTitle').value = store.get('title'); applyTitle();
+$('btnFillDash').onclick = () => { const have = $('cfgDashMap').value.split('\n').map(l => l.split('|')[0].trim().toLowerCase()); const add = [...new Set(RAW.map(r => r['Dashboard']))].filter(d => d && !have.includes(String(d).toLowerCase())).sort().map(d => d + ' |  | '); $('cfgDashMap').value = ($('cfgDashMap').value.trim() ? $('cfgDashMap').value.trim() + '\n' : '') + add.join('\n'); }; $('cfgUrl').value = store.get('url'); $('cfgSecret').value = store.get('secret');
+$('fFrom').value = today(); $('fTo').value = today();
+/* ---------- Documents and contracts ---------- */
+let DOCS = [];
+function docVeh(v){ const t = String(v || ''); return /car|van/i.test(t) ? 'Car' : /bike|motor|scoot|cycle/i.test(t) ? 'Bike' : (t || 'Unknown'); }
+function docDays(){ return Math.max(1, Number($('dcDays').value) || 15); }
+function daysLeft(exp){
+  const e = Date.parse(String(exp).slice(0,10) + 'T00:00:00Z'), t = Date.parse(today() + 'T00:00:00Z');
+  return isNaN(e) ? null : Math.round((e - t) / 86400000);
+}
+async function loadDocs(){
+  if(LOCKED) return;
+  const url = store.get('url'), secret = store.get('secret');
+  if(!url || !secret) return;
+  try{
+    $('dcMsg').textContent = 'Loading...';
+    const j = await (await fetch(url + '?action=docs&secret=' + encodeURIComponent(secret))).json();
+    if(j.error) throw new Error(j.error === 'denied' ? 'Wrong secret' : j.error);
+    DOCS = (j.rows || []).map(r => ({ id:r['Employee ID'], name:r['Name'], dash:dn(r['Dashboard'] || ''), company:r['Company'], veh:docVeh(r['Vehicle']),
+      doc:r['Document'], exp:String(r['Expiry']).slice(0,10), updated:r['Updated'] })).filter(r => r.doc !== 'Criminal record' && daysLeft(r.exp) !== null);
+    DOCS.forEach(r => r.left = daysLeft(r.exp));
+    const keep = {v:$('dcVeh').value, c:$('dcCo').value, d:$('dcDoc').value, b:$('dcDash').value};
+    const opts = (id, vals, label) => { $(id).innerHTML = '<option value="">All</option>' + [...new Set(vals)].filter(Boolean).sort().map(v => `<option>${esc(v)}</option>`).join(''); };
+    opts('dcVeh', DOCS.map(r => r.veh)); opts('dcCo', DOCS.map(r => r.company)); opts('dcDash', DOCS.map(r => r.dash)); opts('dcDoc', DOCS.map(r => r.doc));
+    $('dcVeh').value = keep.v; $('dcCo').value = keep.c; $('dcDoc').value = keep.d; $('dcDash').value = keep.b;
+    renderDocs();
+    $('dcMsg').textContent = DOCS.length ? '' : 'No document data yet. Run the document snippet on the Rooster site first.';
+  }catch(err){ $('dcMsg').textContent = 'Could not load documents: ' + err.message; }
+}
+function renderDocs(){
+  const n = docDays(), q = $('dcSearch').value.trim().toLowerCase(), show = $('dcShow').value, view = $('dcView').value;
+  const st = r => r.left < 0 ? 'expired' : r.left <= n ? 'due' : 'ok';
+  const pillOf = r => { const s2 = st(r); return s2 === 'expired' ? ['r-none', 'Expired'] : s2 === 'due' ? ['ending', 'Due soon'] : ['working', 'OK']; };
+  const base = DOCS.filter(r => (!$('dcVeh').value || r.veh === $('dcVeh').value) && (!$('dcCo').value || r.company === $('dcCo').value) && (!$('dcDash').value || r.dash === $('dcDash').value)
+    && (!$('dcDoc').value || r.doc === $('dcDoc').value) && (!q || String(r.name).toLowerCase().includes(q) || String(r.id).includes(q)));
+  const scope = view === 'contract' ? base.filter(r => r.doc === 'Contract') : view === 'docs' ? base.filter(r => r.doc !== 'Contract') : base;
+  const ex = scope.filter(r => st(r) === 'expired'), du = scope.filter(r => st(r) === 'due');
+  $('dcExpired').textContent = ex.length; $('dcDue').textContent = du.length;
+  $('dcRiders').textContent = new Set(ex.concat(du).map(r => r.id)).size; $('dcTotal').textContent = scope.length; drawDocCharts(scope, st);
+  $('tabDc').textContent = DOCS.filter(r => r.left <= n).length ? 'Documents (' + DOCS.filter(r => r.left <= n).length + ')' : 'Documents';   // badge ignores filters
+  const isRider = view === 'rider';
+  $('dcWrap').style.display = isRider ? 'none' : ''; $('dcWrapR').style.display = isRider ? '' : 'none';
+  const keep = r => show === 'all' || (show === 'expired' ? st(r) === 'expired' : st(r) !== 'ok');
+  if(!isRider){
+    const rows = scope.filter(keep).sort((a, b) => a.left - b.left);
+    $('dcTbl').tBodies[0].innerHTML = rows.map(r => { const p2 = pillOf(r);
+      return `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.dash)}</td><td>${esc(r.company)}</td><td>${esc(r.veh)}</td><td>${esc(r.doc)}</td><td>${esc(r.exp)}</td><td class="num"><b>${r.left}</b></td><td><span class="pill ${p2[0]}">${p2[1]}</span></td></tr>`;
+    }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted)">Nothing to show</td></tr>';
+    window._dcCsv = [['Rider ID','Rider','Dashboard','Company','Vehicle','Document','Expiry date','Days left']].concat(rows.map(r => [r.id, r.name, r.dash, r.company, r.veh, r.doc, r.exp, r.left]));
+    return;
+  }
+  const by = {};
+  base.forEach(r => { const g = by[r.id] || (by[r.id] = { id:r.id, name:r.name, dash:r.dash, company:r.company, veh:r.veh, contract:null, docs:[] });
+    if(r.doc === 'Contract') g.contract = r; else g.docs.push(r); });
+  const list = Object.values(by).map(g => { g.dueDocs = g.docs.filter(r => st(r) !== 'ok').sort((a, b) => a.left - b.left);
+    g.min = Math.min(g.contract ? g.contract.left : 9e9, g.dueDocs.length ? g.dueDocs[0].left : 9e9); return g; })
+    .filter(g => show === 'all' || (show === 'expired' ? (g.contract && st(g.contract) === 'expired') || g.dueDocs.some(r => st(r) === 'expired') : (g.contract && st(g.contract) !== 'ok') || g.dueDocs.length))
+    .sort((a, b) => a.min - b.min);
+  const dtxt = r => r.left < 0 ? 'expired ' + (-r.left) + 'd ago' : r.left + 'd left';
+  $('dcTblR').tBodies[0].innerHTML = list.map(g => {
+    const c = g.contract, cp = c ? pillOf(c) : null;
+    const cc = c ? `${esc(c.exp)} <span class="pill ${cp[0]}">${esc(dtxt(c))}</span>` : '<span style="color:var(--muted)">no contract date</span>';
+    const dd = g.dueDocs.map(r => `<span class="pill ${pillOf(r)[0]}" style="margin:1px 3px 1px 0;display:inline-block">${esc(r.doc)} · ${esc(dtxt(r))}</span>`).join('') || '<span style="color:var(--muted)">none</span>';
+    return `<tr><td>${esc(g.id)}</td><td>${esc(g.name)}</td><td>${esc(g.dash)}</td><td>${esc(g.company)}</td><td>${esc(g.veh)}</td><td>${cc}</td><td>${dd}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">Nothing to show</td></tr>';
+  window._dcCsv = [['Rider ID','Rider','Dashboard','Company','Vehicle','Contract ends','Contract days left','Due documents']].concat(list.map(g =>
+    [g.id, g.name, g.dash, g.company, g.veh, g.contract ? g.contract.exp : '', g.contract ? g.contract.left : '', g.dueDocs.map(r => r.doc + ' (' + dtxt(r) + ')').join('; ')]));
+}
+['dcView','dcVeh','dcDash','dcCo','dcDoc','dcShow','dcDays'].forEach(id => $(id).onchange = renderDocs);
+$('dcSearch').oninput = renderDocs;
+$('dcRefresh').onclick = loadDocs;
+$('dcDays').value = store.get('docDays') || 15;
+$('dcDays').addEventListener('change', () => store.set('docDays', String(docDays())));
+$('dcExport').onclick = () => {
+  const csv = (window._dcCsv || []).map(a => a.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv'}));
+  a.download = 'documents-' + stamp() + '.csv'; a.click();
+};
+
+/* ---------- Built-in settings (encrypted with the password) ---------- */
+const PACKED_CFG = '';
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function cfgKey(pw, salt){
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:150000, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function packCfg(pw, obj){
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, await cfgKey(pw, salt), new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(28 + ct.length); out.set(salt, 0); out.set(iv, 16); out.set(ct, 28);
+  return b64(out);
+}
+async function unpackCfg(pw, text){
+  try{
+    const a = unb64(text);
+    const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:a.slice(16, 28)}, await cfgKey(pw, a.slice(0, 16)), a.slice(28));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }catch(e){ return null; }
+}
+function applyCfg(c){
+  if(!c || !(c.v > Number(store.get('cfgv') || 0))) return;     // only apply a newer setup
+  ['url','secret','form','dashMap','alias','title'].forEach(k => { if(c[k] != null) store.set(k, c[k]); });
+  store.set('cfgv', String(c.v));
+  $('cfgUrl').value = store.get('url'); $('cfgSecret').value = store.get('secret');
+  $('cfgForm').value = store.get('form') || FORM_DEFAULT; $('cfgDashMap').value = store.get('dashMap'); $('cfgAlias').value = store.get('alias'); $('cfgTitle').value = store.get('title'); applyTitle();
+}
+
+/* ---------- Password lock ---------- */
+async function pwHash(pw){
+  const t = 'rooster-live|' + pw;
+  try{
+    if(window.crypto && crypto.subtle){
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+      return 's2:' + [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+    }
+  }catch(e){}
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;                       // fallback when crypto is unavailable
+  for(let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 'f1:' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+let idleT = null;
+const IDLE_MIN = 10;                                            // auto-lock after this many minutes of no activity
+function resetIdle(){ clearTimeout(idleT); if(!LOCKED) idleT = setTimeout(lockNow, IDLE_MIN * 60000); }
+['mousemove','keydown','click','touchstart','scroll'].forEach(ev => document.addEventListener(ev, resetIdle, {passive:true}));
+function showLock(){
+  const has = !!store.get('pwh') || !!PACKED_CFG;
+  $('lockTitle').textContent = has ? 'Rooster Live Monitor' : 'Set a password';
+  $('lockPw2').style.display = has ? 'none' : '';
+  $('lockBtn').textContent = has ? 'Unlock' : 'Save password';
+  $('lockPw').value = ''; $('lockPw2').value = ''; $('lockMsg').textContent = '';
+  $('lock').style.display = 'flex';
+  setTimeout(() => $('lockPw').focus(), 50);
+}
+function lockNow(){
+  LOCKED = true; clearInterval(timer); clearTimeout(idleT);
+  RAW = []; VIEW = []; DOCS = [];
+  Object.keys(CH).forEach(k => { try{ CH[k].destroy(); }catch(e){} delete CH[k]; });
+  ['cDrivers','cAcc','cComp','cCan','cHours'].forEach(i => { $(i).textContent = '0'; }); $('cVeh').textContent = '0 / 0';
+  ['dcExpired','dcDue','dcRiders','dcTotal'].forEach(i => { $(i).textContent = '0'; });
+  $('rdCards').innerHTML = ''; $('rdInsights').innerHTML = '';
+  ['tbl','idleTbl','brkTbl','gpsTbl','vehTbl','dcTbl','dcTblR'].forEach(id => { const t = $(id); if(t && t.tBodies[0]) t.tBodies[0].innerHTML = ''; });
+  showLock();
+}
+function unlock(){ LOCKED = false; $('lock').style.display = 'none'; resetIdle(); setAuto(); load(); loadDocs(); }
+async function lockSubmit(){
+  const pw = $('lockPw').value;
+  if(PACKED_CFG){
+    const c = await unpackCfg(pw, PACKED_CFG);
+    if(c){ applyCfg(c); store.set('pwh', await pwHash(pw)); unlock(); return; }
+  }
+  if(!store.get('pwh')){
+    if(PACKED_CFG){ $('lockMsg').textContent = 'Wrong password.'; $('lockPw').value = ''; return; }
+    if(pw.length < 4){ $('lockMsg').textContent = 'Use at least 4 characters.'; return; }
+    if(pw !== $('lockPw2').value){ $('lockMsg').textContent = 'The two passwords do not match.'; return; }
+    store.set('pwh', await pwHash(pw)); unlock(); return;
+  }
+  if(await pwHash(pw) === store.get('pwh')) unlock();
+  else { $('lockMsg').textContent = 'Wrong password.'; $('lockPw').value = ''; }
+}
+$('lockBtn').onclick = lockSubmit;
+$('lockPw').onkeydown = $('lockPw2').onkeydown = e => { if(e.key === 'Enter') lockSubmit(); };
+$('btnLock').onclick = lockNow;
+$('btnChangePw').onclick = async () => {
+  const old = prompt('Current password:'); if(old === null) return;
+  if(await pwHash(old) !== store.get('pwh')){ alert('Wrong password.'); return; }
+  const n = prompt('New password (at least 4 characters):'); if(n === null) return;
+  if(n.length < 4){ alert('Too short.'); return; }
+  store.set('pwh', await pwHash(n)); alert('Password changed.');
+};
+$('btnShare').onclick = async () => {
+  const cfg = { v:Date.now(), url:store.get('url'), secret:store.get('secret'), form:store.get('form') || FORM_DEFAULT, dashMap:store.get('dashMap'), alias:store.get('alias'), title:store.get('title') };
+  if(!cfg.url || !cfg.secret){ alert('Save the Web app URL and Secret first (Save and load).'); return; }
+  const pw = prompt('Type your password to lock the shared copy with it:'); if(pw === null) return;
+  if(await pwHash(pw) !== store.get('pwh')){ alert('Wrong password.'); return; }
+  let src;
+  try{ src = await (await fetch(location.href.split('#')[0], {cache:'no-store'})).text(); }
+  catch(e){ alert('Open the app from its web link (for example the Netlify link) and try again. This cannot be done from a file on your computer.'); return; }
+  const marker = /const PACKED_CFG = '[^']*';/;
+  if(!marker.test(src)){ alert('Could not prepare the copy. Reload the page and try again.'); return; }
+  const packed = await packCfg(pw, cfg);
+  const out = src.replace(marker, () => "const PACKED_CFG = '" + packed + "';");
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], {type:'text/html'})); a.download = 'index.html'; a.click();
+  alert('Done. Upload this index.html to Netlify (Deploys, then drag it in). Every device will then ask only for the password.');
+};
+
+/* ================= Polished UI additions (charts, animation, monitoring tabs) ================= */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function chartDefaults(){
+  Chart.defaults.color = css('--muted') || '#6b7490';
+  Chart.defaults.borderColor = css('--line') || 'rgba(30,41,90,.09)';
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
+  Chart.defaults.animation.duration = 900;
+  Chart.defaults.animation.easing = 'easeOutQuart';
+  Chart.defaults.elements.bar.borderRadius = 7;
+  Chart.defaults.elements.bar.borderSkipped = false;
+  Chart.defaults.elements.line.tension = .38;
+  Chart.defaults.elements.line.borderWidth = 2.5;
+  Chart.defaults.elements.point.radius = 0;
+  Chart.defaults.elements.point.hoverRadius = 5;
+  Chart.defaults.elements.arc.borderWidth = 0;
+  Chart.defaults.datasets.doughnut.cutout = '70%';
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.plugins.legend.labels.padding = 14;
+  Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15,23,42,.94)';
+  Chart.defaults.plugins.tooltip.padding = 11;
+  Chart.defaults.plugins.tooltip.cornerRadius = 10;
+  Chart.defaults.plugins.tooltip.titleFont = { weight:'700' };
+  Chart.defaults.interaction = { mode:'index', intersect:false };
+}
+function mkChart(key, id, cfg){
+  if(CH[key]) CH[key].destroy();
+  if(typeof Chart === 'undefined') return;
+  chartDefaults();
+  CH[key] = new Chart($(id), cfg);
+}
+function ctrPlugin(big, small){
+  return { id:'ctr', afterDraw(ch){
+    const a = ch.chartArea; if(!a) return; const c = ch.ctx, x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2;
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = css('--text'); c.font = '800 28px Inter, sans-serif'; c.fillText(big, x, y - 6);
+    c.fillStyle = css('--muted'); c.font = '500 12px Inter, sans-serif'; c.fillText(small, x, y + 18); c.restore();
+  } };
+}
+const gradFill = (id, top, bottom) => { const g = $(id).getContext('2d').createLinearGradient(0, 0, 0, 260); g.addColorStop(0, top); g.addColorStop(1, bottom); return g; };
+const gridOpt = { grid:{ color:css('--line') || 'rgba(0,0,0,.06)', drawBorder:false }, border:{ display:false } };
+function setNoData(id, none){ const c = $(id).closest('.gc'); if(c) c.classList.toggle('nodata-on', none); }
+function dropCharts(keys){ keys.forEach(k => { if(CH[k]){ CH[k].destroy(); delete CH[k]; } }); }
+
+function drawOverview(){
+  if(LOCKED || typeof Chart === 'undefined' || !$('chTrend')) return;
+  const rows = filtered().map(asShiftRow);
+  const none = !rows.length;
+  ['chTrend','chRate','chDash','chTop'].forEach(id => setNoData(id, none));
+  if(none){ dropCharts(['ovTrend','ovRate','ovDash','ovTop']); $('chTrendSub').textContent = ''; return; }
+  chartDefaults();
+
+  // 1) trend: by date when the range has several days, otherwise by shift start hour
+  const dates = [...new Set(rows.map(r => r['Date']))].sort();
+  const bucket = {}; let labels, byDate = dates.length > 1;
+  rows.forEach(r => {
+    let k = byDate ? r['Date'] : String(r['Shift Start']).slice(11, 13);
+    if(!byDate && !/^\d\d$/.test(k)) k = '--';
+    const o = bucket[k] || (bucket[k] = { comp:0, can:0 }); o.comp += r['Completed']; o.can += r['Cancelled'];
+  });
+  const keys = Object.keys(bucket).sort(); labels = byDate ? keys.map(k => k.slice(5)) : keys.map(k => k === '--' ? 'n/a' : k + ':00');
+  const comp = keys.map(k => bucket[k].comp), can = keys.map(k => bucket[k].can);
+  $('chTrendTitle').textContent = byDate ? 'Orders per day' : 'Orders by shift start hour';
+  $('chTrendSub').textContent = comp.reduce((a, b) => a + b, 0).toLocaleString() + ' completed';
+  mkChart('ovTrend', 'chTrend', byDate ? {
+    type:'line', data:{ labels, datasets:[
+      { label:'Completed', data:comp, borderColor:'#ff5a00', backgroundColor:gradFill('chTrend', 'rgba(255,90,0,.38)', 'rgba(255,90,0,0)'), fill:true },
+      { label:'Cancelled', data:can, borderColor:'#e5383b', borderDash:[5, 5], borderWidth:2 } ] },
+    options:{ maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } }, scales:{ y:{ beginAtZero:true, ...gridOpt }, x:{ grid:{ display:false } } } }
+  } : {
+    type:'bar', data:{ labels, datasets:[
+      { label:'Completed', data:comp, backgroundColor:gradFill('chTrend', '#ff7a2f', '#ff5a00') },
+      { label:'Cancelled', data:can, backgroundColor:'#e5383b' } ] },
+    options:{ maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } }, scales:{ y:{ beginAtZero:true, ...gridOpt }, x:{ grid:{ display:false } } } }
+  });
+
+  // 2) rating donut
+  const order = ['Good', 'Average', 'Low', 'No orders', 'Short shift'], cols = ['#12a150', '#f5b301', '#ff7a2f', '#e5383b', '#9aa4bd'];
+  const cnt = {}; rows.forEach(r => { const k = rate(r['Hours'], r['Completed']); cnt[k] = (cnt[k] || 0) + 1; });
+  mkChart('ovRate', 'chRate', { type:'doughnut', plugins:[ctrPlugin(String(rows.length), 'shifts')],
+    data:{ labels:order, datasets:[{ data:order.map(k => cnt[k] || 0), backgroundColor:cols, spacing:3, hoverOffset:6 }] },
+    options:{ maintainAspectRatio:false, interaction:{ mode:'nearest', intersect:true }, plugins:{ legend:{ position:'bottom' } } } });
+
+  // 3) by dashboard (stacked horizontal)
+  const bd = {}; rows.forEach(r => { const o = bd[r['Dashboard']] || (bd[r['Dashboard']] = { comp:0, can:0 }); o.comp += r['Completed']; o.can += r['Cancelled']; });
+  const dn = Object.keys(bd).sort((a, b) => bd[b].comp - bd[a].comp).slice(0, 8);
+  mkChart('ovDash', 'chDash', { type:'bar', data:{ labels:dn, datasets:[
+      { label:'Completed', data:dn.map(k => bd[k].comp), backgroundColor:'#ff5a00' },
+      { label:'Cancelled', data:dn.map(k => bd[k].can), backgroundColor:'#e5383b' } ] },
+    options:{ indexAxis:'y', maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } },
+      scales:{ x:{ stacked:true, beginAtZero:true, ...gridOpt }, y:{ stacked:true, grid:{ display:false } } } } });
+
+  // 4) top riders
+  const br = {}; rows.forEach(r => { const o = br[r['Employee ID']] || (br[r['Employee ID']] = { n:r['Name'], c:0 }); o.c += r['Completed']; });
+  const top = Object.values(br).filter(o => o.c > 0).sort((a, b) => b.c - a.c).slice(0, 8);
+  setNoData('chTop', !top.length);
+  if(!top.length){ dropCharts(['ovTop']); }
+  else mkChart('ovTop', 'chTop', { type:'bar', data:{ labels:top.map(o => o.n), datasets:[{ label:'Completed', data:top.map(o => o.c), backgroundColor:'#6366f1' }] },
+    options:{ indexAxis:'y', maintainAspectRatio:false, plugins:{ legend:{ display:false } },
+      scales:{ x:{ beginAtZero:true, ...gridOpt }, y:{ grid:{ display:false }, ticks:{ callback(v){ const s = String(this.getLabelForValue(v)); return s.length > 24 ? s.slice(0, 23) + '…' : s; } } } } } });
+}
+
+function drawDocCharts(scope, st){
+  if(typeof Chart === 'undefined' || !$('chDocStatus')) return;
+  const ex = scope.filter(r => st(r) === 'expired').length, du = scope.filter(r => st(r) === 'due').length, ok = scope.length - ex - du;
+  setNoData('chDocStatus', !scope.length);
+  if(!scope.length) dropCharts(['dcS']);
+  else mkChart('dcS', 'chDocStatus', { type:'doughnut', plugins:[ctrPlugin(String(ex + du), 'need action')],
+    data:{ labels:['Expired', 'Due soon', 'OK'], datasets:[{ data:[ex, du, ok], backgroundColor:['#e5383b', '#f5b301', '#12a150'], spacing:3, hoverOffset:6 }] },
+    options:{ maintainAspectRatio:false, interaction:{ mode:'nearest', intersect:true }, plugins:{ legend:{ position:'bottom' } } } });
+  const g = {};
+  scope.forEach(r => { const s = st(r); if(s === 'ok') return; const o = g[r.doc] || (g[r.doc] = { e:0, d:0 }); if(s === 'expired') o.e++; else o.d++; });
+  const names = Object.keys(g).sort((a, b) => (g[b].e + g[b].d) - (g[a].e + g[a].d)).slice(0, 8);
+  setNoData('chDocType', !names.length);
+  if(!names.length) dropCharts(['dcT']);
+  else mkChart('dcT', 'chDocType', { type:'bar', data:{ labels:names, datasets:[
+      { label:'Expired', data:names.map(k => g[k].e), backgroundColor:'#e5383b' },
+      { label:'Due soon', data:names.map(k => g[k].d), backgroundColor:'#f5b301' } ] },
+    options:{ indexAxis:'y', maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } },
+      scales:{ x:{ stacked:true, beginAtZero:true, ticks:{ precision:0 }, ...gridOpt }, y:{ stacked:true, grid:{ display:false } } } } });
+}
+
+// after the theme changes: redraw charts with the right text and grid colours
+function afterTheme(){
+  if(LOCKED || typeof Chart === 'undefined') return;
+  drawOverview();
+  if(typeof renderDocs === 'function' && DOCS.length) renderDocs();
+  chartDefaults();
+  ['o', 's', 'b'].forEach(k => { const c = CH[k]; if(!c) return;
+    Object.values(c.options.scales || {}).forEach(s => { s.ticks = Object.assign(s.ticks || {}, { color:css('--muted') }); if(s.grid && s.grid.drawOnChartArea !== false) s.grid.color = css('--line'); });
+    if(c.options.plugins && c.options.plugins.legend) c.options.plugins.legend.labels = Object.assign(c.options.plugins.legend.labels || {}, { color:css('--muted') });
+    c.update('none'); });
+}
+
+// monitoring tabs
+$('monTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]'); if(!b) return;
+  $('monTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.mon .pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+});
+// count badges on the monitoring tabs, read from the existing count lines
+[['brkCount', 'bdgBrk', false], ['idleCount', 'bdgIdle', true], ['gpsCount', 'bdgGps', false]].forEach(([src, dst, needLoc]) => {
+  const upd = () => { const m = /^(\d+)\s/.exec($(src).textContent.trim()); const n = m ? +m[1] : 0, el = $(dst);
+    el.textContent = n > 99 ? '99+' : n; el.classList.toggle('show', n > 0); };
+  new MutationObserver(upd).observe($(src), { childList:true, characterData:true, subtree:true }); upd();
+});
+
+// count-up animation on every KPI number
+(function(){
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tween(el){
+    const t = el.textContent.trim();
+    if(t === el._own) return;                                   // our own write
+    if(!/^-?\d+(\.\d+)?$/.test(t)){ el._last = null; return; }
+    const to = parseFloat(t), from = el._last == null ? 0 : el._last; el._last = to;
+    const tok = el._tok = (el._tok || 0) + 1;
+    if(reduce || from === to) return;
+    const dec = (t.split('.')[1] || '').length, t0 = performance.now(), dur = 750;
+    (function step(now){
+      if(tok !== el._tok) return;
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el._own = p < 1 ? (from + (to - from) * e).toFixed(dec) : t; el.textContent = el._own;
+      if(p < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  const mo = new MutationObserver(ms => ms.forEach(m => { const el = m.target.nodeType === 3 ? m.target.parentNode : m.target; if(el.classList && el.classList.contains('n')) tween(el); }));
+  document.querySelectorAll('.cards .n').forEach(el => mo.observe(el, { childList:true, characterData:true, subtree:true }));
+})();
+
+showLock();
+</script>
+</body>
+</html>
