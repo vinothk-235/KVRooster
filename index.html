@@ -1051,7 +1051,7 @@ $('dcExport').onclick = () => {
 };
 
 /* ---------- Built-in settings (encrypted with the password) ---------- */
-const PACKED_CFG = '';
+const PACKED_CFG = 'HvKBPPgCPz6NhWMf3h2atBYwwLYlEeE2jnaG/Ygrj326d5bKxBTV1N2Xvq01kEJWFWwqpZdO3vFCbJNPT1nFaTDHvn9q2ZWx0SUxILwRafWootJwsj6yB1SmtfvT5Ya6cE71g5ZGotsTLqjET49lKAlBXForpQ+C8uhRI7wZwRYy6tLeMRcBy2Xilos/vVuq8xhoypqOisbvWEDdcIs0EXBr4RdowNVcqGN6+dfuZ7sqzo8Bepo8dOZSPydTTgtwticL4uWv5OqG1ySVpfVhhnPkhLUyjTyIZVjYxLZbL/Be2ogaAFHRCEO4r7z68bz8731IVRU0A10fYPvFRWQrrXAeTfHPv+dSq5dI7PgicleDv8xGCTPljjWXSumWQ3Vl/umDLMfSvcoSrEy2wyaFZfQkgR0leiHYdtMq4uKtc9WxXeR17YU4QkkMREQAeLyllN9qCKs99cPTHLSPpaJcPdUWjjhvUoOnh3DNHZfmuG9wND7tpd/Yorw1CLTmG05VY4naijETzUNQMG4DD8Ae4Igf/HUoaJAt5JkK8DzM13hsAULQ3gUVeINIq5tVMJs8ukBbtVDG4KDSTemMESY4T/imrx019mU+BJJjLq1+sb+TE/C6GHoOmxRMpRGMtptOaeIt8GjCoVg01OPiqv+bJuHRHzbc9e+UGzE5s8FMCJ7f/ilzp+y7OqlKTWslwu7cW+7BqOxsD5ZA';
 const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
 const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function cfgKey(pw, salt){
